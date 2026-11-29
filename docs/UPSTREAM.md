@@ -59,7 +59,8 @@ title), `llm_client.rs` (User-Agent no longer claims to be Handy),
 `settings.rs` (update checks forced off: `HAS_UPDATE_CHANNEL`), icons and tray
 icons, logo components (`src/components/icons/Handy*.tsx` keep their names
 but no Handy artwork), About page (credit instead of Handy's donate link),
-the app name in every locale, `.github` (Handy's release/signing workflows,
+the app name in every locale, `.github` (Handy's release/signing workflows replaced by
+our own `release.yml`, see [RELEASING.md](RELEASING.md);
 funding and templates removed), `sponsor-images/` removed.
 
 Live Composer (phase 2): see [ARCHITECTURE.md](ARCHITECTURE.md#live-composer).

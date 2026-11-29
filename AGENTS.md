@@ -20,7 +20,9 @@ Most of this file is Handy's own guidance and still applies; where it says
   (e.g. `Handy*.tsx` icon components, `HANDY_*` env vars), so merging
   `upstream/main` stays easy.
 - Never point anything at Handy's distribution infrastructure: updates stay
-  off (`HAS_UPDATE_CHANNEL` in `settings.rs`), no signing commands. Model
+  off (`HAS_UPDATE_CHANNEL` in `settings.rs`), no signing
+  commands. Releases are built, unsigned, by
+  `.github/workflows/release.yml` (see [docs/RELEASING.md](docs/RELEASING.md)). Model
   downloads from Hugging Face / Handy's public model mirror are fine.
 - Privacy: no audio or text leaves the machine by default. Learning
   (`src-tauri/src/learning/`) keeps only fixed phrases and counts in the
