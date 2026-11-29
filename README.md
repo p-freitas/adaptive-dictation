@@ -2,7 +2,7 @@
 
 **Local dictation you can edit while you speak.** (Working name.)
 
-![The Live Composer while listening: two lines of Portuguese text, the model name and a close button](docs/images/live-composer-dark.png)
+![The Live Composer while listening: two lines of dictated text, the model name and a close button](docs/images/live-composer-dark.png)
 
 A free, open source desktop dictation app for Windows that runs entirely on
 your computer. Press a shortcut, talk, fix what you need right there, and the
