@@ -1,0 +1,227 @@
+/* Live Composer: a plain, quiet editor. Neutral palette on purpose; it only
+   follows the app's light/dark choice (data-theme, else the OS). */
+
+:root {
+  --c-bg: #fbfbfa;
+  --c-surface: #ffffff;
+  --c-text: #1b1b1a;
+  --c-muted: #6b6b68;
+  --c-line: #e3e3df;
+  --c-accent: #2f6fde;
+  --c-accent-text: #ffffff;
+  --c-rec: #d93636;
+  --c-error: #b42318;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --c-bg: #1d1d1c;
+    --c-surface: #252524;
+    --c-text: #ececea;
+    --c-muted: #a0a09b;
+    --c-line: #3a3a38;
+    --c-accent: #6b9cf2;
+    --c-accent-text: #0f1624;
+    --c-rec: #f06b6b;
+    --c-error: #f28b82;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --c-bg: #1d1d1c;
+  --c-surface: #252524;
+  --c-text: #ececea;
+  --c-muted: #a0a09b;
+  --c-line: #3a3a38;
+  --c-accent: #6b9cf2;
+  --c-accent-text: #0f1624;
+  --c-rec: #f06b6b;
+  --c-error: #f28b82;
+  color-scheme: dark;
+}
+
+/* The window is transparent and frameless; the card is the visible part. */
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  color: var(--c-text);
+  font-family:
+    "Segoe UI Variable Text",
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  font-size: 13px;
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 6px 12px 6px;
+  gap: 2px;
+  background: var(--c-bg);
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.composer-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--c-muted);
+  font-size: 11px;
+  /* Fixed height: status changes never shift the editor. */
+  height: 16px;
+  flex: none;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
+
+.composer-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c-line);
+  flex: none;
+}
+
+.composer-dot.is-on {
+  background: var(--c-rec);
+}
+
+.composer-meter {
+  width: 40px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--c-line);
+  overflow: hidden;
+  flex: none;
+}
+
+.composer-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--c-rec);
+  transform-origin: left;
+  transition: transform 80ms linear;
+}
+
+.composer-phase {
+  color: var(--c-text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.composer-phase.is-error {
+  color: var(--c-error);
+}
+
+.composer-meta {
+  margin-left: auto;
+  flex: none;
+  max-width: 62%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* `.composer` prefix: wins over the generic `.composer button` style. */
+.composer .composer-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: -2px -6px -2px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--c-muted);
+}
+
+.composer .composer-close:hover {
+  background: var(--c-line);
+  color: var(--c-text);
+}
+
+/* Three lines of text; more scrolls, and the caret at the end follows speech. */
+.composer-editor {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  outline: none;
+}
+
+.composer-editor::placeholder {
+  color: var(--c-muted);
+}
+
+.composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 34px;
+  border-top: 1px solid var(--c-line);
+  padding-top: 4px;
+}
+
+.composer-count {
+  color: var(--c-muted);
+  font-size: 11px;
+}
+
+.composer-spacer {
+  flex: 1;
+}
+
+.composer button {
+  font: inherit;
+  font-size: 12px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--c-line);
+  background: var(--c-surface);
+  color: var(--c-text);
+  cursor: pointer;
+}
+
+.composer button:hover:not(:disabled) {
+  border-color: var(--c-muted);
+}
+
+.composer button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.composer button.is-primary {
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+  color: var(--c-accent-text);
+}
+
+.composer button:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}

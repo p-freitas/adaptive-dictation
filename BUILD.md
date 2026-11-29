@@ -91,7 +91,21 @@ bun install
 bun tauri dev
 ```
 
-### 4. Build for Production
+### 4. Development executable (fast, for testing changes)
+
+```bash
+bun run tauri build --debug --no-bundle
+```
+
+A standalone app with the frontend built in, no installer. On the
+development machine it takes about 40 s after a small change (vs. several
+minutes for a release build, which optimizes the whole program as one unit:
+`lto = true`, `codegen-units = 1`). The speech engine (transcribe-cpp/ggml) is
+compiled in Release mode either way, so transcription runs at full speed; only
+the app's own Rust code is unoptimized. With `CARGO_TARGET_DIR=C:\adt` the
+exe is `C:\adt\debug\adaptive-dictation.exe`.
+
+### 5. Build for Production
 
 ```bash
 bun run tauri build
@@ -240,6 +254,35 @@ Artifacts then land in `C:\h\release\...` instead of the repo's
 `src-tauri\target\`. Open a **new terminal** if you persisted the variable —
 it is only picked up by freshly started processes. Then `bun run tauri dev`
 and `bun run tauri build` work normally.
+
+### Windows: CMake `MSB1009` ("project file does not exist") in `%LOCALAPPDATA%\tcs`
+
+Seen on the main development machine of this project: transcribe-cpp builds
+through a junction under `%LOCALAPPDATA%\tcs`, and CMake's compiler check
+(`try_compile`) fails there with `MSBUILD : error MSB1009` for `cmTC_*.vcxproj`,
+while the same CMake project builds fine in a normal folder. The build script
+skips the junction when neither `LOCALAPPDATA` nor `TEMP` is set, so build
+once with them unset for cargo only, and with a short target directory so
+the paths stay under `MAX_PATH`:
+
+```powershell
+$env:CARGO_TARGET_DIR = "C:\adt"
+$la = $env:LOCALAPPDATA; $t = $env:TEMP
+Remove-Item env:LOCALAPPDATA, env:TEMP
+cd src-tauri; cargo build; cd ..
+$env:LOCALAPPDATA = $la; $env:TEMP = $t
+bun run tauri dev   # reuses the native build from the step above
+```
+
+Keep `CARGO_TARGET_DIR` set in every terminal that builds the app (or set it
+as a user environment variable). Release builds (`tauri build`) need the
+same one-time native build in the release profile (`cargo build --release`).
+
+### Rust 1.100: app panics at startup, tray icon "path not found"
+
+Rust 1.100 changed where build scripts' `OUT_DIR` lives, and tauri-build 2.6
+then copies the app resources to the wrong folder. `rust-toolchain.toml`
+pins 1.99 for this reason; rustup installs it automatically.
 
 ### Windows `tauri build` fails at bundling with `program not found`
 

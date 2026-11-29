@@ -23,7 +23,7 @@ use anyhow::Result;
 use chunked::{ChunkSetup, ChunkedDecode};
 use live::LiveSession;
 use log::{debug, error, info, warn};
-use policy::{batch_decode, live_decode, BatchDecode, ModelTraits};
+use policy::{batch_decode, live_decode_for, BatchDecode, ModelTraits};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -67,6 +67,9 @@ pub struct ModelStateEvent {
 /// volatile suffix the model may still rewrite.
 #[derive(Clone, Debug, Serialize, Deserialize, Type, tauri_specta::Event)]
 pub struct StreamTextEvent {
+    /// The live decode this text belongs to (the id `start_stream` returned),
+    /// so a window can drop text from a decode that already ended.
+    pub stream: u64,
     pub committed: String,
     pub tentative: String,
 }
@@ -193,6 +196,10 @@ impl StreamRouter {
         self.open.load(Ordering::Relaxed)
     }
 }
+
+/// How long a previewing stream waits without audio before previewing what
+/// it has (VAD stops sending frames while the user is silent).
+const PREVIEW_IDLE: Duration = Duration::from_millis(350);
 
 /// RAII guard that clears the `is_loading` flag and notifies waiters on drop.
 /// Ensures the loading flag is always reset, even on early returns or panics.
@@ -818,10 +825,15 @@ impl TranscriptionManager {
     /// worker idles until finalize/cancel and reports `None` so the caller
     /// falls back to batch transcription. Frames sent before the decode begins
     /// queue on the channel and are not lost.
-    pub fn start_stream(&self) {
+    ///
+    /// `preview` (the Live Composer) always shows text while recording: a
+    /// model that can't stream is decoded in chunks with periodic previews of
+    /// the open chunk. Returns the stream id carried by its text events, or 0
+    /// when no stream was started.
+    pub fn start_stream(&self, preview: bool) -> u64 {
         if self.router.is_open() || self.active_stream_worker.load(Ordering::Acquire) != 0 {
             warn!("start_stream called while a stream worker is already active");
-            return;
+            return 0;
         }
         let worker_id = self.next_stream_worker_id.fetch_add(1, Ordering::Relaxed);
         if self
@@ -830,13 +842,14 @@ impl TranscriptionManager {
             .is_err()
         {
             warn!("start_stream lost a race with another stream worker");
-            return;
+            return 0;
         }
         let (rx, cancelled) = self.router.open();
         self.stream_active.store(false, Ordering::Release);
 
         let manager = self.clone();
-        thread::spawn(move || manager.run_stream_worker(rx, cancelled, worker_id));
+        thread::spawn(move || manager.run_stream_worker(rx, cancelled, worker_id, preview));
+        worker_id
     }
 
     fn run_stream_worker(
@@ -844,6 +857,7 @@ impl TranscriptionManager {
         rx: mpsc::Receiver<StreamCmd>,
         cancelled: Arc<AtomicBool>,
         worker_id: u64,
+        preview: bool,
     ) {
         let _worker = StreamWorkerGuard {
             worker_id,
@@ -885,11 +899,14 @@ impl TranscriptionManager {
             caps.supports_translate,
             caps.languages,
         );
-        let mode = live_decode(
+        let mode = live_decode_for(
             ModelTraits::of(&info),
             get_settings(&self.app_handle).long_form_chunking,
+            preview,
         );
-        let Some(mut session) = LiveSession::begin(self, mode, &info, &model_id) else {
+        let Some(mut session) =
+            LiveSession::begin(self, mode, &info, &model_id, worker_id, preview)
+        else {
             // Nothing to decode live: the recording is transcribed in batch.
             self.router.clear();
             drain_until_finalize(rx);
@@ -897,22 +914,50 @@ impl TranscriptionManager {
         };
         self.touch_activity();
 
-        while let Ok(cmd) = rx.recv() {
-            match cmd {
-                StreamCmd::Feed(pcm) => {
-                    // Audio queued ahead of a cancel is dropped, not decoded.
-                    if cancelled.load(Ordering::Acquire) {
-                        continue;
+        loop {
+            // A preview session wakes up while the user pauses (VAD sends no
+            // frames during silence) so the last words still get previewed.
+            let cmd = if session.wants_ticks() {
+                match rx.recv_timeout(PREVIEW_IDLE) {
+                    Ok(cmd) => Some(cmd),
+                    Err(mpsc::RecvTimeoutError::Timeout) => None,
+                    Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                }
+            } else {
+                match rx.recv() {
+                    Ok(cmd) => Some(cmd),
+                    Err(_) => break,
+                }
+            };
+            let Some(mut cmd) = cmd else {
+                session.preview(true);
+                continue;
+            };
+            // Take every frame already queued before previewing, so a slow
+            // preview never falls behind the microphone.
+            loop {
+                match cmd {
+                    StreamCmd::Feed(pcm) => {
+                        // Audio queued ahead of a cancel is dropped, not decoded.
+                        if !cancelled.load(Ordering::Acquire) {
+                            self.touch_activity();
+                            session.feed(pcm);
+                        }
                     }
-                    self.touch_activity();
-                    session.feed(pcm);
+                    StreamCmd::Finalize { reply, samples } => {
+                        let _ = reply.send(session.finish(samples));
+                        return;
+                    }
+                    // Dropping the session resets the worker's stream.
+                    StreamCmd::Cancel => return,
                 }
-                StreamCmd::Finalize { reply, samples } => {
-                    let _ = reply.send(session.finish(samples));
-                    return;
+                match rx.try_recv() {
+                    Ok(next) => cmd = next,
+                    Err(_) => break,
                 }
-                // Dropping the session resets the worker's stream.
-                StreamCmd::Cancel => return,
+            }
+            if !cancelled.load(Ordering::Acquire) {
+                session.preview(false);
             }
         }
         // The channel closed without finalize/cancel; dropping the session
@@ -1429,8 +1474,9 @@ fn agreed_language(transcripts: &[Transcript]) -> Option<String> {
         .filter(|first| detected.all(|language| language.as_ref() == Some(first)))
 }
 
-fn emit_stream_text(app_handle: &AppHandle, committed: &str, tentative: &str) {
+fn emit_stream_text(app_handle: &AppHandle, stream: u64, committed: &str, tentative: &str) {
     let _ = StreamTextEvent {
+        stream,
         committed: committed.to_string(),
         tentative: tentative.to_string(),
     }

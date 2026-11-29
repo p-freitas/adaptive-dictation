@@ -1,0 +1,9 @@
+# Rust 1.100 moved build-script OUT_DIRs to target/<profile>/build/<pkg>/<hash>/out.
+# tauri-build 2.6 still finds the target dir by going three levels up from
+# OUT_DIR, so with 1.100 the app's resources (tray icons, VAD model) are copied
+# to target/<profile>/build/resources and the app panics at startup. Stay on
+# 1.99 until tauri-build supports the new layout (then delete this file).
+[toolchain]
+channel = "1.99"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

@@ -501,6 +501,14 @@ pub struct AppSettings {
     pub mute_while_recording: bool,
     #[serde(default)]
     pub append_trailing_space: bool,
+    /// Live Composer: show the pause/stop/cancel/copy/insert buttons. Off by
+    /// default; the shortcut, Esc and Ctrl+Enter cover everything.
+    #[serde(default)]
+    pub composer_show_controls: bool,
+    /// Live Composer: where the user dragged the window (physical pixels), so
+    /// it reopens there after a restart too. None: bottom center.
+    #[serde(default)]
+    pub composer_position: Option<(i32, i32)>,
     #[serde(default = "default_app_language")]
     pub app_language: String,
     #[serde(default = "default_theme")]
@@ -605,7 +613,8 @@ fn default_autostart_enabled() -> bool {
 }
 
 fn default_update_checks_enabled() -> bool {
-    true
+    // No release channel yet; see `HAS_UPDATE_CHANNEL`.
+    false
 }
 
 fn default_show_whats_new_on_update() -> bool {
@@ -997,6 +1006,24 @@ pub fn get_default_settings() -> AppSettings {
             current_binding: default_post_process_shortcut.to_string(),
         },
     );
+    #[cfg(target_os = "windows")]
+    let default_composer_shortcut = "ctrl+alt+space";
+    #[cfg(target_os = "macos")]
+    let default_composer_shortcut = "ctrl+option+space";
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let default_composer_shortcut = "ctrl+alt+shift+c";
+
+    bindings.insert(
+        "live_composer".to_string(),
+        ShortcutBinding {
+            id: "live_composer".to_string(),
+            name: "Live Composer".to_string(),
+            description: "Opens an editor where you see and edit the text while you speak."
+                .to_string(),
+            default_binding: default_composer_shortcut.to_string(),
+            current_binding: default_composer_shortcut.to_string(),
+        },
+    );
     bindings.insert(
         "cancel".to_string(),
         ShortcutBinding {
@@ -1052,6 +1079,8 @@ pub fn get_default_settings() -> AppSettings {
         post_process_selected_prompt_id: None,
         mute_while_recording: false,
         append_trailing_space: false,
+        composer_show_controls: false,
+        composer_position: None,
         app_language: default_app_language(),
         theme: default_theme(),
         experimental_enabled: false,
@@ -1472,9 +1501,18 @@ fn self_update_possible() -> bool {
 pub fn update_checks_forced_disabled() -> bool {
     use std::sync::OnceLock;
     static IS_UPDATER_DISABLED: OnceLock<bool> = OnceLock::new();
-    *IS_UPDATER_DISABLED
-        .get_or_init(|| utils::env_flag_enabled("HANDY_DISABLE_UPDATER") || !self_update_possible())
+    *IS_UPDATER_DISABLED.get_or_init(|| {
+        !HAS_UPDATE_CHANNEL
+            || utils::env_flag_enabled("HANDY_DISABLE_UPDATER")
+            || !self_update_possible()
+    })
 }
+
+/// Adaptive Dictation has no release channel of its own yet, and must never
+/// install Handy's updates. shortcut: updates are off for every build; when
+/// releases exist, set `plugins.updater` (endpoint + pubkey) in
+/// tauri.conf.json, enable `createUpdaterArtifacts`, and flip this.
+const HAS_UPDATE_CHANNEL: bool = false;
 
 /// Effective updater state: the user's stored preference, overridden to `false`
 /// while `HANDY_DISABLE_UPDATER` is set. Callers deciding whether to actually

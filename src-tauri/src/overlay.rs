@@ -407,6 +407,34 @@ fn place_windows_overlay(
     Ok(())
 }
 
+/// Puts another window (the Live Composer) where the overlay goes: centered
+/// on the monitor under the cursor, at the overlay's edge, at this size.
+pub(crate) fn place_like_overlay(
+    app_handle: &AppHandle,
+    window: &tauri::webview::WebviewWindow,
+    width: f64,
+    height: f64,
+) {
+    #[cfg(target_os = "windows")]
+    let placed = place_windows_overlay(app_handle, window, width, height);
+    #[cfg(not(target_os = "windows"))]
+    let placed = window
+        .set_size(tauri::Size::Logical(tauri::LogicalSize { width, height }))
+        .map_err(|e| e.to_string())
+        .and_then(|_| {
+            calculate_overlay_position(app_handle, width, height)
+                .ok_or_else(|| "no monitor under the cursor".to_string())
+        })
+        .and_then(|(x, y)| {
+            window
+                .set_position(tauri::Position::Logical(tauri::LogicalPosition { x, y }))
+                .map_err(|e| e.to_string())
+        });
+    if let Err(e) = placed {
+        debug!("Couldn't place window like the overlay: {e}");
+    }
+}
+
 /// Creates the recording overlay window and keeps it hidden by default
 #[cfg(not(target_os = "macos"))]
 pub fn create_recording_overlay(app_handle: &AppHandle) {
@@ -830,7 +858,9 @@ pub fn emit_levels(app_handle: &AppHandle, levels: &[f32]) {
     // directly characterized; see issue #1279 for the investigation).
     // For users with `overlay_style: none` (the Linux default) this skip
     // eliminates the upstream driver of that accumulation.
-    if !OVERLAY_ENABLED.load(Ordering::Relaxed) {
+    // A Live Composer recording shows levels in its own window instead.
+    let to_composer = crate::composer::LEVELS_TO_COMPOSER.load(Ordering::Relaxed);
+    if !OVERLAY_ENABLED.load(Ordering::Relaxed) && !to_composer {
         return;
     }
 
@@ -857,7 +887,12 @@ pub fn emit_levels(app_handle: &AppHandle, levels: &[f32]) {
     // `emit_to` with the overlay's window label produces a single
     // eval_script call per callback, cutting the per-callback WebKit
     // dispatch work in half.
-    let _ = app_handle.emit_to("recording_overlay", "mic-level", levels);
+    let target = if to_composer {
+        crate::composer::WINDOW_LABEL
+    } else {
+        "recording_overlay"
+    };
+    let _ = app_handle.emit_to(target, "mic-level", levels);
 }
 
 #[cfg(test)]

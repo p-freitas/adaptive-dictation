@@ -217,6 +217,11 @@ impl Chunker {
         self.len
     }
 
+    /// Audio not yet in a chunk: the open stretch a live preview decodes.
+    pub fn pending(&self) -> &[f32] {
+        &self.pending
+    }
+
     /// Adds audio. Returns the chunks whose cuts this made certain, in order.
     /// A whole clip pushed at once is moved in, not copied.
     pub fn push(&mut self, pcm: impl Into<Vec<f32>>) -> Vec<Vec<f32>> {
@@ -537,6 +542,23 @@ mod tests {
     /// 100 s of audio, with pauses at 29-30 s and 58-59 s.
     fn long_clip() -> Vec<f32> {
         clip(&probs_with_pauses(100.0, &[(29.0, 30.0), (58.0, 59.0)]))
+    }
+
+    #[test]
+    fn pending_is_exactly_the_audio_after_the_last_cut() {
+        // What a live preview decodes: bounded by the chunk size, never the
+        // whole recording.
+        let pcm = long_clip();
+        let (mut chunker, _) = chunker();
+        let mut taken = 0;
+        for piece in pcm.chunks(FRAME * 5) {
+            taken += chunker.push(piece).iter().map(Vec::len).sum::<usize>();
+            assert_eq!(chunker.pending(), &pcm[taken..chunker.samples()]);
+            assert!(chunker.pending().len() <= MAX_CHUNK_SAMPLES + LOOKAHEAD_SAMPLES + FRAME * 5);
+        }
+        assert!(taken > 0, "a long clip is cut while it arrives");
+        chunker.finish();
+        assert!(chunker.pending().is_empty());
     }
 
     #[test]

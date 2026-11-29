@@ -3,11 +3,11 @@
 
 use std::time::Instant;
 
-use log::info;
-use transcribe_cpp::Transcript;
+use log::{debug, info};
+use transcribe_cpp::{RunOptions, Transcript};
 
-use super::{RunSetup, TranscriptionManager};
-use crate::audio_toolkit::chunking::Chunker;
+use super::{emit_stream_text, RunSetup, TranscriptionManager};
+use crate::audio_toolkit::chunking::{join_transcripts, Chunker};
 use crate::engine_supervisor::{CancelMark, EngineError, LoadedInfo};
 use crate::language_detection::Plan;
 use crate::managers::audio::create_detector;
@@ -54,7 +54,28 @@ pub(super) struct ChunkedDecode<'a> {
     /// The first run that failed or was cancelled; nothing more is decoded
     /// after it.
     failure: Option<EngineError>,
+    preview: Option<Preview>,
 }
+
+/// Live Composer preview for a model that can't stream: the open chunk (audio
+/// after the last cut, at most ~45 s) is re-decoded as audio arrives and shown
+/// as tentative text; decoded chunks are final. This is periodic re-decoding,
+/// not native streaming. The work is bounded by the chunk size, not by the
+/// length of the recording.
+struct Preview {
+    stream: u64,
+    /// `samples()` when the open chunk was last previewed.
+    shown: usize,
+    /// Options for preview runs. While the decode's own setup is pending
+    /// (auto language) it is resolved once from the first preview's audio and
+    /// kept, so previews never decide the real setup on a second of speech.
+    run_options: Option<RunOptions>,
+}
+
+/// New audio that triggers another preview while the user keeps talking.
+const PREVIEW_STEP: usize = 16_000;
+/// Less open audio than this is not worth a preview run.
+const PREVIEW_MIN: usize = 8_000;
 
 impl<'a> ChunkedDecode<'a> {
     pub(super) fn new(
@@ -74,7 +95,90 @@ impl<'a> ChunkedDecode<'a> {
             chunker: Chunker::new(Box::new(move || create_detector(backend, &app_handle))),
             transcripts: Vec::new(),
             failure: None,
+            preview: None,
         }
+    }
+
+    /// Emit preview text for stream `stream` while decoding.
+    pub(super) fn enable_preview(&mut self, stream: u64) {
+        self.preview = Some(Preview {
+            stream,
+            shown: 0,
+            run_options: None,
+        });
+    }
+
+    pub(super) fn previewing(&self) -> bool {
+        self.preview.is_some()
+    }
+
+    /// Decodes the open chunk and emits it as tentative text, when enough new
+    /// audio arrived (or any, once the user is `idle`). A failed preview run
+    /// only skips that preview; the final decode is unaffected.
+    pub(super) fn preview(&mut self, idle: bool) {
+        let total = self.chunker.samples();
+        let Some(preview) = &self.preview else {
+            return;
+        };
+        let new = total.saturating_sub(preview.shown);
+        if self.failure.is_some() || new == 0 || (!idle && new < PREVIEW_STEP) {
+            return;
+        }
+        let audio = self.chunker.pending();
+        if audio.len() < PREVIEW_MIN {
+            return;
+        }
+        let audio = audio.to_vec();
+        let run_options = match (&preview.run_options, &self.setup) {
+            (Some(options), _) => options.clone(),
+            (None, ChunkSetup::Ready(setup)) => setup.run_options.clone(),
+            (None, ChunkSetup::Pending(pending)) => {
+                let setup =
+                    self.tm
+                        .setup_for(&pending.info, &pending.settings, &pending.plan, &audio);
+                setup.run_options
+            }
+        };
+        let (stream, keep_options) = (preview.stream, run_options.clone());
+        let started = Instant::now();
+        let result = self
+            .tm
+            .run_batch(self.mark, audio, &run_options, &self.model_id);
+        if let Some(preview) = &mut self.preview {
+            preview.shown = total;
+            preview.run_options = Some(keep_options);
+        }
+        match result {
+            Ok(transcript) => {
+                debug!(
+                    "Preview of {:.1}s open audio in {:.2}s",
+                    self.chunker.pending().len() as f64 / 16_000.0,
+                    started.elapsed().as_secs_f64()
+                );
+                self.emit_preview(stream, transcript.text.trim());
+            }
+            Err(e) => debug!("Preview decode skipped: {}", e),
+        }
+    }
+
+    /// Committed text (decoded chunks) plus the open chunk's tentative text.
+    fn emit_preview(&self, stream: u64, tentative: &str) {
+        let committed = join_transcripts(
+            &self
+                .transcripts
+                .iter()
+                .map(|t| t.text.as_str())
+                .collect::<Vec<_>>(),
+        );
+        let tentative = if committed.is_empty() || tentative.is_empty() {
+            tentative.to_string()
+        } else {
+            // The same separator rule as joined chunks (none between unspaced
+            // scripts); `committed` is already trimmed, so it prefixes `joined`.
+            let joined = join_transcripts(&[committed.as_str(), tentative]);
+            joined[committed.len()..].to_string()
+        };
+        emit_stream_text(&self.tm.app_handle, stream, &committed, &tentative);
     }
 
     /// A whole clip's chunks, decoded in order, and the setup they ran with.
@@ -156,6 +260,12 @@ impl<'a> ChunkedDecode<'a> {
             {
                 Ok(transcript) => {
                     self.transcripts.push(transcript);
+                    if let Some(preview) = &mut self.preview {
+                        // The open audio is now a new chunk: preview it soon.
+                        preview.shown = 0;
+                        let stream = preview.stream;
+                        self.emit_preview(stream, "");
+                    }
                     // Real-time factor: audio seconds decoded per second of
                     // wall clock. Floored so a near-instant decode reports a
                     // large factor instead of infinity.

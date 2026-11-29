@@ -36,6 +36,15 @@ pub fn handle_shortcut_event(
 
     // Transcribe bindings are handled by the coordinator.
     if is_transcribe_binding(binding_id) {
+        // The microphone belongs to the Live Composer while it records.
+        if is_pressed
+            && app
+                .try_state::<Arc<crate::composer::ComposerManager>>()
+                .is_some_and(|c| c.is_recording())
+        {
+            log::info!("Quick Dictation ignored: the Live Composer is recording");
+            return;
+        }
         if let Some(coordinator) = app.try_state::<TranscriptionCoordinator>() {
             coordinator.send_input(
                 binding_id,

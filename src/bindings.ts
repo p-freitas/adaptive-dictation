@@ -383,6 +383,14 @@ async changeAppendTrailingSpaceSetting(enabled: boolean) : Promise<Result<null, 
     else return { status: "error", error: e  as any };
 }
 },
+async changeComposerShowControlsSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_composer_show_controls_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeLazyStreamCloseSetting(enabled: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_lazy_stream_close_setting", { enabled }) };
@@ -1023,10 +1031,8 @@ async updateRecordingRetentionPeriod(period: string) : Promise<Result<null, stri
 }
 },
 /**
- * Checks if the Mac is a laptop by detecting battery presence
- * 
- * This uses pmset to check for battery information.
- * Returns true if a battery is detected (laptop), false otherwise (desktop)
+ * Stub implementation for non-macOS platforms
+ * Always returns false since laptop detection is macOS-specific
  */
 async isLaptop() : Promise<Result<boolean, string>> {
     try {
@@ -1051,6 +1057,50 @@ async dismissNotice(source: NoticeSource, code: NoticeCode) : Promise<void> {
  */
 async dismissOverlayNotice() : Promise<void> {
     await TAURI_INVOKE("dismiss_overlay_notice");
+},
+async composerSnapshot() : Promise<ComposerSnapshot> {
+    return await TAURI_INVOKE("composer_snapshot");
+},
+/**
+ * Starts (or resumes) recording. Returns the new segment's stream id.
+ * Async: opening the microphone blocks, and must not hold the main thread.
+ */
+async composerResume() : Promise<Result<number, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("composer_resume") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Stops recording; the segment's final text follows as an event.
+ */
+async composerPause() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("composer_pause") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Discards the session: stops recording and hides the window.
+ */
+async composerCancel() : Promise<void> {
+    await TAURI_INVOKE("composer_cancel");
+},
+/**
+ * Returns focus to the window captured at open and inserts `text` there.
+ * On failure the composer comes back with the text intact.
+ */
+async composerInsert(text: string, corrections: CorrectionRecord[]) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("composer_insert", { text, corrections }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -1058,6 +1108,7 @@ async dismissOverlayNotice() : Promise<void> {
 
 
 export const events = __makeEvents__<{
+composerEvent: ComposerEvent,
 historyUpdatePayload: HistoryUpdatePayload,
 noticesChanged: NoticesChanged,
 recordingStateEvent: RecordingStateEvent,
@@ -1066,6 +1117,7 @@ streamTextEvent: StreamTextEvent,
 transcriptionCompleteEvent: TranscriptionCompleteEvent,
 transcriptionJob: TranscriptionJob
 }>({
+composerEvent: "composer-event",
 historyUpdatePayload: "history-update-payload",
 noticesChanged: "notices-changed",
 recordingStateEvent: "recording-state-event",
@@ -1126,7 +1178,17 @@ selected_channel?: number | null; clamshell_microphone?: string | null; selected
  * Every language the person dictates in (codes, e.g. ["en", "zh"]),
  * picked during onboarding. Empty until then.
  */
-spoken_languages?: string[]; overlay_position?: OverlayPosition; debug_mode?: boolean; log_level?: LogLevel; custom_words?: string[]; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; auto_submit?: boolean; auto_submit_key?: AutoSubmitKey; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; theme?: Theme; experimental_enabled?: boolean; lazy_stream_close?: boolean; 
+spoken_languages?: string[]; overlay_position?: OverlayPosition; debug_mode?: boolean; log_level?: LogLevel; custom_words?: string[]; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; auto_submit?: boolean; auto_submit_key?: AutoSubmitKey; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; 
+/**
+ * Live Composer: show the pause/stop/cancel/copy/insert buttons. Off by
+ * default; the shortcut, Esc and Ctrl+Enter cover everything.
+ */
+composer_show_controls?: boolean; 
+/**
+ * Live Composer: where the user dragged the window (physical pixels), so
+ * it reopens there after a restart too. None: bottom center.
+ */
+composer_position?: [number, number] | null; app_language?: string; theme?: Theme; experimental_enabled?: boolean; lazy_stream_close?: boolean; 
 /**
  * Experimental, macOS only: move a Bluetooth headset (AirPods) to this
  * Mac while recording, so its microphone does not return silence while
@@ -1206,6 +1268,48 @@ export type ChineseScript =
  */
 "traditional_hk"
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
+export type ComposerEvent = { session: number; kind: ComposerEventKind; stream: number | null; text: string | null; 
+/**
+ * An error code (see `composer.errors.*` in the translations).
+ */
+error: string | null }
+export type ComposerEventKind = 
+/**
+ * A new session began; the window resets.
+ */
+"opened" | "segment_started" | 
+/**
+ * A segment ended. `text` is its final text, or None when it produced no
+ * usable result (the window keeps what it showed).
+ */
+"segment_final" | "recording_failed" | 
+/**
+ * The Live Composer shortcut was pressed while the window is open: the
+ * window stops recording and inserts the text.
+ */
+"toggle" | 
+/**
+ * The window's close button was pressed.
+ */
+"close_requested"
+export type ComposerSnapshot = { 
+/**
+ * 0 when no session is open.
+ */
+session: number; stream: number | null; recording: boolean; 
+/**
+ * Title of the window the text will be inserted into, if one was captured.
+ */
+target: string | null; language: string; model: string | null; preview: LivePreview; 
+/**
+ * Show the pause/stop/cancel/copy/insert buttons.
+ */
+show_controls: boolean }
+/**
+ * One manual change to recognized text, as the composer window reports it.
+ * Kept in memory only, as raw material for the learning phase.
+ */
+export type CorrectionRecord = { kind: string; original: string; corrected: string; before: string; after: string; likelyRecognitionFix: boolean }
 export type CustomSounds = { start: boolean; stop: boolean }
 export type GpuDeviceOption = { id: string; name: string; total_vram_mb: number }
 export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; post_process_requested: boolean; 
@@ -1301,6 +1405,19 @@ export type LanguageStatus =
  * Auto can't work here; `language` is used instead.
  */
 { kind: "auto_unavailable"; language: string; reason: AutoUnavailableReason }
+/**
+ * How the selected model shows text while recording.
+ */
+export type LivePreview = 
+/**
+ * The model decodes audio incrementally (a streaming model).
+ */
+"stream" | 
+/**
+ * The open stretch of audio is re-decoded about once a second; chunks
+ * already cut at pauses are final.
+ */
+"chunked"
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
 export type ModelInfo = { id: string; name: string; description: string; filename: string; source: ModelSource; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number; accuracy_score: number; speed_score: number; supports_translation: boolean; is_recommended: boolean; supported_languages: string[]; supports_language_selection: boolean; is_custom: boolean; supports_streaming: boolean; supports_language_detection: boolean }
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
@@ -1494,7 +1611,12 @@ kind?: StreamWorkKind | null }
  * `committed` is the append-only, flicker-free prefix; `tentative` is the
  * volatile suffix the model may still rewrite.
  */
-export type StreamTextEvent = { committed: string; tentative: string }
+export type StreamTextEvent = { 
+/**
+ * The live decode this text belongs to (the id `start_stream` returned),
+ * so a window can drop text from a decode that already ended.
+ */
+stream: number; committed: string; tentative: string }
 /**
  * Semantic kind of "working" phase, used to localize the spinner label.
  */

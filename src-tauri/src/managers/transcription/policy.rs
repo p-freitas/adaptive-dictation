@@ -58,6 +58,17 @@ pub fn live_decode(model: ModelTraits, long_form_chunking: bool) -> LiveDecode {
     }
 }
 
+/// As [`live_decode`], for a recording that must show text while it records
+/// (the Live Composer): a model that can't stream is chunked with previews,
+/// even one that keeps its accuracy on long audio.
+pub fn live_decode_for(model: ModelTraits, long_form_chunking: bool, preview: bool) -> LiveDecode {
+    if preview && !model.streaming {
+        LiveDecode::Chunked
+    } else {
+        live_decode(model, long_form_chunking)
+    }
+}
+
 /// As live, except that a streaming model takes a whole clip in one run, as
 /// it did before long-form chunking existed.
 pub fn batch_decode(model: ModelTraits, long_form_chunking: bool) -> BatchDecode {
@@ -65,5 +76,40 @@ pub fn batch_decode(model: ModelTraits, long_form_chunking: bool) -> BatchDecode
         BatchDecode::Chunked
     } else {
         BatchDecode::Whole
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const STREAMING: ModelTraits = ModelTraits {
+        streaming: true,
+        long_form: false,
+    };
+    const WHISPER: ModelTraits = ModelTraits {
+        streaming: false,
+        long_form: true,
+    };
+    const PARAKEET: ModelTraits = ModelTraits {
+        streaming: false,
+        long_form: false,
+    };
+
+    #[test]
+    fn quick_dictation_keeps_its_live_decode() {
+        assert_eq!(live_decode_for(STREAMING, true, false), LiveDecode::Stream);
+        assert_eq!(live_decode_for(WHISPER, true, false), LiveDecode::None);
+        assert_eq!(live_decode_for(PARAKEET, true, false), LiveDecode::Chunked);
+        assert_eq!(live_decode_for(PARAKEET, false, false), LiveDecode::None);
+    }
+
+    #[test]
+    fn the_composer_always_decodes_live() {
+        // A streaming model streams; anything else is chunked with previews,
+        // whatever the long-form chunking setting says.
+        assert_eq!(live_decode_for(STREAMING, false, true), LiveDecode::Stream);
+        assert_eq!(live_decode_for(WHISPER, false, true), LiveDecode::Chunked);
+        assert_eq!(live_decode_for(PARAKEET, false, true), LiveDecode::Chunked);
     }
 }

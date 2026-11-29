@@ -63,7 +63,9 @@ const RecordingOverlay: React.FC = () => {
   // it open after the load so it doesn't collapse and reopen when text arrives.
   const [loadNoticeShown, setLoadNoticeShown] = useState(false);
   const [levels, setLevels] = useState<number[]>(Array(WAVE_BARS).fill(0));
-  const [streamText, setStreamText] = useState<StreamTextEvent>({
+  const [streamText, setStreamText] = useState<
+    Pick<StreamTextEvent, "committed" | "tentative">
+  >({
     committed: "",
     tentative: "",
   });

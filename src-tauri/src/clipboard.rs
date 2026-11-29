@@ -918,6 +918,38 @@ pub fn paste(text: String, app_handle: AppHandle) -> Result<PasteOutcome, String
     Ok(PasteOutcome::Blocked)
 }
 
+/// Pastes Live Composer text into the focused app. Always through the
+/// clipboard, so line breaks arrive as line breaks (typing them would press
+/// Enter), and never followed by auto-submit: the text lands in the field,
+/// it is not sent.
+pub fn paste_composed(text: String, app_handle: AppHandle) -> Result<PasteOutcome, String> {
+    let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let settings = composed_paste_settings(get_settings(&app_handle));
+    let blocked = crate::utils::foreground_window_is_elevated();
+    let result = paste_as_configured(text, app_handle, settings);
+    if !blocked {
+        return result.map(|()| PasteOutcome::Pasted);
+    }
+    if let Err(e) = result {
+        log::warn!("Composer paste into an elevated window failed: {e}");
+    }
+    Ok(PasteOutcome::Blocked)
+}
+
+/// The user's paste settings, made safe for composed text: a clipboard paste
+/// method, no auto-submit, no extra trailing space.
+fn composed_paste_settings(mut settings: AppSettings) -> AppSettings {
+    settings.auto_submit = false;
+    settings.append_trailing_space = false;
+    if !matches!(
+        settings.paste_method,
+        PasteMethod::CtrlV | PasteMethod::CtrlShiftV | PasteMethod::ShiftInsert
+    ) {
+        settings.paste_method = PasteMethod::CtrlV;
+    }
+    settings
+}
+
 fn paste_as_configured(
     text: String,
     app_handle: AppHandle,
@@ -1025,6 +1057,31 @@ fn paste_as_configured(
 mod tests {
     use super::*;
     use std::cell::Cell;
+
+    #[test]
+    fn composed_text_never_auto_submits_or_types_enter() {
+        for method in [
+            PasteMethod::Direct,
+            PasteMethod::None,
+            PasteMethod::ExternalScript,
+            PasteMethod::CtrlV,
+            PasteMethod::CtrlShiftV,
+            PasteMethod::ShiftInsert,
+        ] {
+            let mut settings = crate::settings::get_default_settings();
+            settings.paste_method = method;
+            settings.auto_submit = true;
+            settings.append_trailing_space = true;
+            let safe = composed_paste_settings(settings);
+            assert!(!safe.auto_submit);
+            assert!(!safe.append_trailing_space);
+            // Typing would turn line breaks into Enter presses.
+            assert!(matches!(
+                safe.paste_method,
+                PasteMethod::CtrlV | PasteMethod::CtrlShiftV | PasteMethod::ShiftInsert
+            ));
+        }
+    }
 
     #[cfg(target_os = "linux")]
     const YDOTOOL_0_1_8_HELP: &str = r#"

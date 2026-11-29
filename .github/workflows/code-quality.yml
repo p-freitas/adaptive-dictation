@@ -58,6 +58,9 @@ jobs:
       - name: Test keyboard utilities
         run: bun run test:keyboard
 
+      - name: Test the Live Composer model
+        run: bun run test:composer
+
       - name: Run ESLint
         run: bun run lint
 

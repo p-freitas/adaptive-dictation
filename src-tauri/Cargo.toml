@@ -1,11 +1,11 @@
 [package]
-name = "handy"
-version = "0.10.2"
-description = "Handy"
-authors = ["cjpais"]
+name = "adaptive-dictation"
+version = "0.1.0"
+description = "Adaptive Dictation: local dictation that learns from you (based on Handy)"
+authors = ["Adaptive Dictation contributors", "cjpais (Handy)"]
 edition = "2021"
 license = "MIT"
-default-run = "handy"
+default-run = "adaptive-dictation"
 
 [profile.dev]
 incremental = true # Compile your binary in smaller steps.

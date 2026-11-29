@@ -2,6 +2,38 @@
 
 This file provides guidance to AI coding assistants working with code in this repository.
 
+## This project
+
+**Adaptive Dictation** (working name) is an independent app built on Handy.
+Most of this file is Handy's own guidance and still applies; where it says
+"Handy", read "this app". Project-specific rules:
+
+- Product scope: local dictation that learns from the user. No meeting
+  recording, note-taking, chatbot or other features outside dictation.
+- Read first: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (Live Composer,
+  extension points), [docs/UPSTREAM.md](docs/UPSTREAM.md) (provenance, sync,
+  renaming), [docs/ROADMAP.md](docs/ROADMAP.md),
+  [docs/TESTING.md](docs/TESTING.md).
+- Keep upstream file and identifier names when renaming isn't user-visible
+  (e.g. `Handy*.tsx` icon components, `HANDY_*` env vars), so merging
+  `upstream/main` stays easy.
+- Never point anything at Handy's distribution infrastructure: updates stay
+  off (`HAS_UPDATE_CHANNEL` in `settings.rs`), no signing commands. Model
+  downloads from Hugging Face / Handy's public model mirror are fine.
+- Privacy: no audio or text leaves the machine by default; learning data
+  (`ComposerManager::corrections`) stays in memory until a phase-3 design
+  with user consent and deletion exists.
+- Don't add a GPU requirement; CPU must keep working.
+- The Live Composer document model (`src/composer/reconcile.ts`) has unit
+  tests (`bun run test:composer`) and browser tests
+  (`tests/composer.spec.ts`); keep both green when touching it.
+- Rust is pinned to 1.99 (`rust-toolchain.toml`, see the reason there).
+- Repository: `github.com/p-freitas/adaptive-dictation` (private, remote
+  `origin`). Never push to the `upstream` (Handy) or `alanshurafa` remotes.
+  The GitHub workflow section at the end of this file describes Handy's
+  process for Handy's repository; it doesn't apply here. Don't commit, push
+  or publish releases without the owner's explicit approval.
+
 ## Development Commands
 
 **Prerequisites:**

@@ -513,10 +513,42 @@ pub(crate) async fn process_transcription_output(
     }
 }
 
+/// Which UI a recording reports to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RecordingUi {
+    /// Quick Dictation: the overlay, and the cancel shortcut while recording.
+    Overlay,
+    /// Live Composer: its own window, with live preview always on.
+    Composer,
+}
+
+pub(crate) struct StartedRecording {
+    /// The live decode's stream id (0 when none was started).
+    pub stream: u64,
+    pub cancel_generation: u64,
+}
+
 impl ShortcutAction for TranscribeAction {
     fn start(&self, app: &AppHandle, binding_id: &str, _shortcut_str: &str) {
+        let _ = begin_recording(app, binding_id, RecordingUi::Overlay);
+    }
+
+    fn stop(&self, app: &AppHandle, binding_id: &str, shortcut_str: &str) {
+        self.stop_recording(app, binding_id, shortcut_str);
+    }
+}
+
+/// Starts a recording for `binding_id`: model load, live decode, UI and
+/// microphone. Errors are codes for the composer window (`no_model`,
+/// `mic_failed`); Quick Dictation reports them through notices as before.
+pub(crate) fn begin_recording(
+    app: &AppHandle,
+    binding_id: &str,
+    ui: RecordingUi,
+) -> Result<StartedRecording, String> {
+    {
         let start_time = Instant::now();
-        debug!("TranscribeAction::start called for binding: {}", binding_id);
+        debug!("begin_recording called for binding: {}", binding_id);
 
         // Load model in the background
         let tm = app.state::<Arc<TranscriptionManager>>();
@@ -541,7 +573,7 @@ impl ShortcutAction for TranscribeAction {
             if selected_model.is_empty() {
                 warn!("Not starting recording: no model is selected");
                 tm.raise_no_model_selected();
-                return;
+                return Err("no_model".into());
             }
             if let Err(e) = app
                 .state::<Arc<ModelManager>>()
@@ -551,7 +583,7 @@ impl ShortcutAction for TranscribeAction {
                 if !load_started {
                     tm.raise_model_load_failed(&selected_model, &e);
                 }
-                return;
+                return Err("no_model".into());
             }
         }
 
@@ -591,19 +623,30 @@ impl ShortcutAction for TranscribeAction {
             streaming: model_supports_streaming,
             long_form: false,
         };
-        if live_decode(expected_model, settings.long_form_chunking) != LiveDecode::None {
-            tm.start_stream();
-        }
+        // The composer always shows text while recording: a model that can't
+        // stream gets periodic previews (see `ChunkedDecode`).
+        let stream = match ui {
+            RecordingUi::Composer => tm.start_stream(true),
+            RecordingUi::Overlay
+                if live_decode(expected_model, settings.long_form_chunking) != LiveDecode::None =>
+            {
+                tm.start_stream(false)
+            }
+            RecordingUi::Overlay => 0,
+        };
         let plan_elapsed = plan_started.elapsed();
 
         // Sizing the overlay follows the same advertised capability. A model that
         // doesn't stream (or whose capability is not known yet) gets the compact
         // pill instead of an oversized transparent live window.
         let overlay_started = Instant::now();
-        match settings.overlay_style {
-            OverlayStyle::Live if model_supports_streaming => utils::show_streaming_overlay(app),
-            OverlayStyle::Live | OverlayStyle::Minimal => show_recording_overlay(app),
-            OverlayStyle::None => {} // show_overlay_state no-ops on None anyway
+        match (ui, settings.overlay_style) {
+            (RecordingUi::Composer, _) => {} // the composer window is the UI
+            (_, OverlayStyle::Live) if model_supports_streaming => {
+                utils::show_streaming_overlay(app)
+            }
+            (_, OverlayStyle::Live | OverlayStyle::Minimal) => show_recording_overlay(app),
+            (_, OverlayStyle::None) => {} // show_overlay_state no-ops on None anyway
         }
         // Everything above runs before capture can begin, so each span here is
         // added keypress->capture latency.
@@ -674,30 +717,44 @@ impl ShortcutAction for TranscribeAction {
             }
         }
 
-        if recording_error.is_none() {
-            // Dynamically register the cancel shortcut in a separate task to avoid deadlock
-            shortcut::register_cancel_shortcut(app);
-        } else {
-            // Starting failed (for example due to blocked microphone permissions).
-            // Revert UI state so we don't stay stuck in the recording overlay.
-            tm.cancel_stream();
-            set_tray_state(app, TrayIconState::Idle);
-            if let Some(err) = recording_error {
-                notices::raise(
-                    app,
-                    Notice::new(recording_notice_code(&err), NoticeSource::Dictation)
-                        .with_detail(format!("{err:#}")),
-                );
+        let result = match recording_error {
+            None => {
+                // The composer handles Escape in its own window; only Quick
+                // Dictation registers the global cancel shortcut.
+                if ui == RecordingUi::Overlay {
+                    // Dynamically register the cancel shortcut in a separate task to avoid deadlock
+                    shortcut::register_cancel_shortcut(app);
+                }
+                Ok(StartedRecording {
+                    stream,
+                    cancel_generation: rm.cancel_generation(),
+                })
             }
-        }
+            Some(err) => {
+                // Starting failed (for example due to blocked microphone permissions).
+                // Revert UI state so we don't stay stuck in the recording overlay.
+                tm.cancel_stream();
+                set_tray_state(app, TrayIconState::Idle);
+                if ui == RecordingUi::Overlay {
+                    notices::raise(
+                        app,
+                        Notice::new(recording_notice_code(&err), NoticeSource::Dictation)
+                            .with_detail(format!("{err:#}")),
+                    );
+                } else {
+                    error!("Composer recording failed to start: {err:#}");
+                }
+                Err("mic_failed".to_string())
+            }
+        };
 
-        debug!(
-            "TranscribeAction::start completed in {:?}",
-            start_time.elapsed()
-        );
+        debug!("begin_recording completed in {:?}", start_time.elapsed());
+        result
     }
+}
 
-    fn stop(&self, app: &AppHandle, binding_id: &str, _shortcut_str: &str) {
+impl TranscribeAction {
+    fn stop_recording(&self, app: &AppHandle, binding_id: &str, _shortcut_str: &str) {
         // Prevent a slow microphone from emitting a ready event or start chime
         // after the user has already requested stop.
         app.state::<Arc<AudioRecordingManager>>()
@@ -1063,6 +1120,18 @@ impl ShortcutAction for CancelAction {
     }
 }
 
+/// Live Composer: a press opens the composer (or, when open, stops recording
+/// and brings it forward). Releases do nothing.
+struct LiveComposerAction;
+
+impl ShortcutAction for LiveComposerAction {
+    fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        crate::composer::on_shortcut(app);
+    }
+
+    fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {}
+}
+
 // Test Action
 struct TestAction;
 
@@ -1102,6 +1171,10 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     map.insert(
         "cancel".to_string(),
         Arc::new(CancelAction) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        crate::composer::BINDING_ID.to_string(),
+        Arc::new(LiveComposerAction) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "test".to_string(),

@@ -41,6 +41,8 @@ impl<'a> LiveSession<'a> {
         mode: LiveDecode,
         info: &LoadedInfo,
         model_id: &str,
+        stream_id: u64,
+        preview: bool,
     ) -> Option<Self> {
         if mode == LiveDecode::None {
             return None;
@@ -55,13 +57,17 @@ impl<'a> LiveSession<'a> {
                 // A stream's language is fixed before any audio, so it can't
                 // be detected; a detect plan falls back.
                 let setup = tm.setup_for(info, &settings, &plan, &[]);
-                let stream = StreamSession::begin(tm, info, &settings, &setup, model_id)?;
+                let stream =
+                    StreamSession::begin(tm, info, &settings, &setup, model_id, stream_id)?;
                 LiveDecoder::Stream(stream, Box::new(setup))
             }
             LiveDecode::Chunked => {
-                info!("Live long-form chunking started (model '{}')", model_id);
+                info!(
+                    "Live long-form chunking started (model '{}', preview: {})",
+                    model_id, preview
+                );
                 let backend = settings.vad_backend;
-                LiveDecoder::Chunked(Box::new(ChunkedDecode::new(
+                let mut chunks = ChunkedDecode::new(
                     tm,
                     tm.engine.cancel_mark(),
                     ChunkSetup::Pending(Box::new(PendingSetup {
@@ -71,7 +77,11 @@ impl<'a> LiveSession<'a> {
                     })),
                     model_id,
                     backend,
-                )))
+                );
+                if preview {
+                    chunks.enable_preview(stream_id);
+                }
+                LiveDecoder::Chunked(Box::new(chunks))
             }
         };
         Some(Self { decoder })
@@ -81,6 +91,20 @@ impl<'a> LiveSession<'a> {
         match &mut self.decoder {
             LiveDecoder::Stream(stream, _) => stream.feed(pcm),
             LiveDecoder::Chunked(chunks) => chunks.push(pcm),
+        }
+    }
+
+    /// Whether [`preview`](Self::preview) should also run when no audio
+    /// arrives (a chunked decode previewing its open chunk).
+    pub(super) fn wants_ticks(&self) -> bool {
+        matches!(&self.decoder, LiveDecoder::Chunked(chunks) if chunks.previewing())
+    }
+
+    /// Shows the open stretch of audio as tentative text, when that's due.
+    /// Streams show text as they decode, so this only affects chunks.
+    pub(super) fn preview(&mut self, idle: bool) {
+        if let LiveDecoder::Chunked(chunks) = &mut self.decoder {
+            chunks.preview(idle);
         }
     }
 
@@ -159,6 +183,7 @@ impl<'a> StreamSession<'a> {
         settings: &AppSettings,
         setup: &RunSetup,
         model_id: &str,
+        stream_id: u64,
     ) -> Option<Self> {
         let output_language = setup.output_language(settings, None);
 
@@ -177,7 +202,7 @@ impl<'a> StreamSession<'a> {
                     perf.record_emit();
                     let (committed, tentative) =
                         preview_script.convert(&text.committed, &text.tentative);
-                    emit_stream_text(&app_handle, &committed, &tentative);
+                    emit_stream_text(&app_handle, stream_id, &committed, &tentative);
                 }
                 perf.maybe_log();
             }
