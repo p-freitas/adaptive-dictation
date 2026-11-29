@@ -42,8 +42,8 @@ locally.
 
 **Learns from you (next).** Every correction you make in the composer is kept
 as "what the model heard → what you meant", in memory only for now. The next
-phase turns recurring corrections into vocabulary the app applies by itself,
-with your approval. See the [roadmap](docs/ROADMAP.md).
+phase turns them into vocabulary the app applies by itself: fixing a word is
+all it takes, and fixing it back undoes it. See the [roadmap](docs/ROADMAP.md).
 
 ![The Live Composer in light mode with the optional buttons: Pause, Stop & review, Cancel, Copy, Insert](docs/images/live-composer-light.png)
 

@@ -45,3 +45,6 @@ result
 
 # Python bytecode (scripts/)
 __pycache__/
+
+# Owner's original project brief: local only, never commit
+docs/PROJECT_BRIEF.md

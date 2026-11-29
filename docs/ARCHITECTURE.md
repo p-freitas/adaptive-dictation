@@ -154,8 +154,9 @@ model and language. Nothing is persisted.
 
 - Phase 3 (learning): consume `ComposerManager::corrections()`; candidate
   vocabulary can feed Handy's existing custom words (`settings.custom_words`,
-  applied in `TranscriptionManager::complete`) or model prompts. Storage and
-  a UI to review/delete learned items are still to be designed.
+  applied in `TranscriptionManager::complete`) or model prompts. The design
+  (implicit learning from edits, hint and active levels, dotted underline in
+  the composer) is in [ROADMAP.md](ROADMAP.md#phase-3-learning-from-corrections).
 - Phase 4 (adaptive engine): the decode choice is in one place
   (`transcription/policy.rs`); preview cadence and the open-chunk bound are
   constants in `transcription/chunked.rs` (`PREVIEW_STEP`, `PREVIEW_MIN`) and

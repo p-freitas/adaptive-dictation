@@ -12,8 +12,10 @@ Most of this file is Handy's own guidance and still applies; where it says
   recording, note-taking, chatbot or other features outside dictation.
 - Read first: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (Live Composer,
   extension points), [docs/UPSTREAM.md](docs/UPSTREAM.md) (provenance, sync,
-  renaming), [docs/ROADMAP.md](docs/ROADMAP.md),
-  [docs/TESTING.md](docs/TESTING.md).
+  renaming), [docs/ROADMAP.md](docs/ROADMAP.md) (detailed plans for phases
+  3 to 5), [docs/TESTING.md](docs/TESTING.md). If `docs/PROJECT_BRIEF.md`
+  exists, read it too: the owner's original brief in Portuguese. It is
+  git-ignored on purpose; never commit or push it.
 - Keep upstream file and identifier names when renaming isn't user-visible
   (e.g. `Handy*.tsx` icon components, `HANDY_*` env vars), so merging
   `upstream/main` stays easy.
