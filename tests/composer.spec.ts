@@ -521,3 +521,58 @@ test("a recognition fix says it will be learned on insert", async ({
     after: " Code hoje",
   });
 });
+
+test("clicking a learned word offers to undo it, and inserting un-learns it", async ({
+  page,
+}) => {
+  await withLearned(page, [learnedItem("cloud code", "Claude Code", "active")]);
+  await live(page, 1, "use o Claude Code agora");
+  await expect(learnedMarks(page)).toHaveCount(1);
+
+  // Click the word itself: the editor is on top of its underline.
+  const word = (await learnedMarks(page).boundingBox())!;
+  await page.mouse.click(word.x + word.width / 2, word.y + word.height / 2);
+  const tip = page.locator(".composer-tip");
+  await expect(tip).toHaveText("cloud code");
+  const box = (await tip.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(word.y);
+
+  // Undo puts back what was heard, with the word's capitals; no mark left.
+  await page.getByRole("button", { name: /change back|voltar para/i }).click();
+  await expect(editor(page)).toHaveValue("use o Cloud Code agora");
+  await expect(tip).toHaveCount(0);
+  await expect(learnedMarks(page)).toHaveCount(0);
+
+  // Inserting reports it as the user's change, which Rust counts against
+  // the learned item.
+  await emit(page, "composer-event", {
+    session: 1,
+    kind: "toggle",
+    stream: null,
+    text: null,
+    error: null,
+  });
+  await emit(page, "composer-event", {
+    session: 1,
+    kind: "segment_final",
+    stream: 1,
+    text: "use o Claude Code agora",
+    error: null,
+  });
+  await expect.poll(() => calls(page, "composer_insert")).toHaveLength(1);
+  const [insert] = await calls(page, "composer_insert");
+  expect(insert.args.text).toBe("use o Cloud Code agora");
+  expect(insert.args.corrections).toMatchObject([
+    { original: "Claude Code", corrected: "Cloud Code" },
+  ]);
+});
+
+test("the undo tip closes on the next key", async ({ page }) => {
+  await withLearned(page, [learnedItem("guit hub", "GitHub", "hint")]);
+  await live(page, 1, "abra o GitHub agora");
+  const word = (await learnedMarks(page).boundingBox())!;
+  await page.mouse.click(word.x + word.width / 2, word.y + word.height / 2);
+  await expect(page.locator(".composer-tip")).toHaveText("guit hub");
+  await page.keyboard.press("End");
+  await expect(page.locator(".composer-tip")).toHaveCount(0);
+});

@@ -144,7 +144,11 @@ color**. The text keeps its normal color, so reading is unchanged.
   corrected forms and, for replacements, the original phrase) and finds them
   in the recognized text; no new event per segment.
 - Caret inside a marked word: the status line shows "Learned · was “Cloud
-  Code”" for a replacement, or "Learned" for a hint. No tooltip, no mouse.
+  Code”" for a replacement, or "Learned" for a hint.
+- Clicking a marked word (added 2026-11-29, owner's request) opens a small
+  tip just above it with what recognition heard and an undo arrow. Undo
+  puts the original back as the user's own edit (`Ctrl+Z` brings the
+  learned word back), so inserting the text is the un-learning below.
 - Editing a marked word removes the mark (it is the user's text now); changing
   it back to the original is the un-learning above.
 - Only visual: the inserted text carries no marks.
@@ -197,12 +201,20 @@ owner's. Where the code settled what the design left open:
 - Composer: `marks` in `reconcile.ts` finds learned terms in recognized
   text; `Composer.tsx` draws them on a backdrop behind the textarea, says
   "Learns on insert: …" 0.4 s after an edit Rust (`learning_check`) calls a
-  fix, and "Learned · was …" with the caret on a learned phrase.
-- Settings → Vocabulary (its own sidebar section, `VocabularySettings.tsx`):
-  Custom Words, moved from Advanced, and under Learning "Learn From My
-  Corrections" and "Learned Words" (`LearnedVocabulary.tsx`): list with level, delete one,
-  delete everything (asks first), export and import JSON (import skips
-  anything that isn't a fix, replaces existing pairs, reads at most 5 MB).
+  fix, "Learned · was …" with the caret on a learned phrase, and on a click
+  a tip above the word with the original and an undo button
+  (`undoCorrection`, which keeps the shown word's capitals).
+- Settings → Vocabulary (its own sidebar section, `LearnedVocabulary.tsx`):
+  one list of the user's own words (Handy's custom words, moved from
+  Advanced) and the learned items, plus "Learn From My Corrections". Add a
+  word alone (own word) or with what is heard (`learning_add`: a pair,
+  Active at once, no sessions, shown as "Added by you"); edit with the
+  pencil (`learning_update` keeps level and counts; adding or clearing what
+  is heard moves a word between own words and pairs); delete one; "Delete
+  Learned" (asks, keeps own words); export and import JSON with both
+  (`{words, learned}`; the older learned-only array still imports; items
+  that aren't a fix are skipped; at most 5 MB). No storage changed, so no
+  data migration.
 - Shortcuts, each marked in the code: widening goes forward only; a phrase
   split between a preview's committed and tentative text is replaced only
   in the final text.

@@ -10,7 +10,7 @@ use rusqlite_migration::{Migrations, M};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use super::classify::{clean, is_recognition_fix};
+use super::classify::{clean, is_recognition_fix, MAX_WORDS};
 
 /// Longest phrase accepted from an imported file, in characters.
 const MAX_PHRASE: usize = 100;
@@ -224,6 +224,43 @@ impl LearningStore {
         Ok(())
     }
 
+    /// The user rewrote an item in Settings: what was heard, what is meant.
+    /// Its evidence and level stay. Errors are codes for the UI: "invalid"
+    /// (empty, too long, or the same text) and "duplicate" (already learned).
+    pub fn update(&self, id: i64, original: &str, corrected: &str) -> Result<()> {
+        let (original, corrected) = checked_pair(original, corrected)?;
+        let conn = self.conn();
+        let taken: bool = conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM learned WHERE original = ?1 AND corrected = ?2 AND id != ?3)",
+            params![original, corrected, id],
+            |r| r.get(0),
+        )?;
+        if taken {
+            anyhow::bail!("duplicate");
+        }
+        conn.execute(
+            "UPDATE learned SET original = ?2, corrected = ?3 WHERE id = ?1",
+            params![id, original, corrected],
+        )?;
+        Ok(())
+    }
+
+    /// The user added a pair in Settings ("guit hub" → "GitHub"): active at
+    /// once, since they said so. It has no sessions, which is how the list
+    /// tells it was added by hand. Adding a pair already known reactivates it.
+    pub fn add(&self, original: &str, corrected: &str, now: i64) -> Result<()> {
+        let (original, corrected) = checked_pair(original, corrected)?;
+        self.conn().execute(
+            "INSERT INTO learned (original, corrected, times, sessions, streak, negatives,
+             level, model, language, first_seen, last_seen)
+             VALUES (?1, ?2, 0, 0, 2, 0, ?3, '', '', ?4, ?4)
+             ON CONFLICT (original, corrected) DO UPDATE SET level = ?3,
+             streak = MAX(streak, 2), last_seen = ?4",
+            params![original, corrected, Level::Active as i64, now],
+        )?;
+        Ok(())
+    }
+
     pub fn delete_all(&self) -> Result<()> {
         self.conn().execute("DELETE FROM learned", [])?;
         Ok(())
@@ -272,6 +309,21 @@ impl LearningStore {
         tx.commit()?;
         Ok(imported)
     }
+}
+
+/// A pair typed in Settings, cleaned: up to 3 words and 100 characters on each
+/// side, and not the same text. Error "invalid" otherwise.
+fn checked_pair(original: &str, corrected: &str) -> Result<(String, String)> {
+    let (original, corrected) = (clean(original).to_lowercase(), clean(corrected));
+    let fits = |s: &str| {
+        !s.is_empty()
+            && s.chars().count() <= MAX_PHRASE
+            && s.split_whitespace().count() <= MAX_WORDS
+    };
+    if !fits(&original) || !fits(&corrected) || original == corrected {
+        anyhow::bail!("invalid");
+    }
+    Ok((original, corrected))
 }
 
 #[cfg(test)]
@@ -336,6 +388,55 @@ mod tests {
         assert_eq!(s.items().unwrap().len(), 1);
         s.delete_all().unwrap();
         assert!(s.items().unwrap().is_empty());
+    }
+
+    #[test]
+    fn update_rewrites_an_item_and_keeps_its_evidence() {
+        let s = in_memory();
+        fix(&s);
+        fix(&s);
+        s.record_fix("guit hub", "GitHub", 1, "m", "pt", 2).unwrap();
+        let id = s
+            .items()
+            .unwrap()
+            .iter()
+            .find(|i| i.corrected == "Claude Code")
+            .unwrap()
+            .id;
+
+        s.update(id, " Cloud  Code ", "Claude Code CLI").unwrap();
+        let item = s.items().unwrap().into_iter().find(|i| i.id == id).unwrap();
+        assert_eq!(
+            (item.original.as_str(), item.corrected.as_str()),
+            ("cloud code", "Claude Code CLI")
+        );
+        assert_eq!((item.level, item.sessions), (Level::Active, 2));
+
+        let code = |r: Result<()>| r.unwrap_err().to_string();
+        assert_eq!(code(s.update(id, "guit hub", "GitHub")), "duplicate");
+        assert_eq!(code(s.update(id, "", "Claude")), "invalid");
+        assert_eq!(code(s.update(id, "claude", "claude")), "invalid");
+        assert_eq!(code(s.update(id, "um dois tres quatro", "x")), "invalid");
+    }
+
+    #[test]
+    fn a_pair_added_by_hand_is_active_at_once() {
+        let s = in_memory();
+        s.add("Guit Hub", "GitHub", 5).unwrap();
+        let item = &s.items().unwrap()[0];
+        assert_eq!(
+            (item.original.as_str(), item.level, item.sessions),
+            ("guit hub", Level::Active, 0)
+        );
+
+        // Changed back once, it is a hint; adding it again makes it active.
+        s.record_negative("guit hub", "GitHub").unwrap();
+        assert_eq!(s.items().unwrap()[0].level, Level::Hint);
+        s.add("guit hub", "GitHub", 6).unwrap();
+        assert_eq!(s.items().unwrap().len(), 1);
+        assert_eq!(s.items().unwrap()[0].level, Level::Active);
+
+        assert_eq!(s.add("", "GitHub", 7).unwrap_err().to_string(), "invalid");
     }
 
     #[test]

@@ -201,6 +201,44 @@ body,
   pointer-events: none;
 }
 
+/* A learned word's tip: what recognition heard, and a button to put it back. */
+.composer-tip {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 1px 1px 1px 7px;
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+  background: var(--c-surface);
+  color: var(--c-muted);
+  font-size: 12px;
+  line-height: 16px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+  white-space: nowrap;
+}
+
+.composer-tip-original {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--c-text);
+}
+
+.composer .composer-tip button {
+  display: grid;
+  place-items: center;
+  padding: 1px 3px;
+  border: none;
+  background: transparent;
+  color: var(--c-accent);
+}
+
+.composer .composer-tip button:hover {
+  background: var(--c-line);
+}
+
 .composer-learned {
   text-decoration: underline dotted var(--c-accent);
   text-decoration-thickness: 1.5px;

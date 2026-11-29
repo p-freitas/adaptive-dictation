@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
+import { Undo2 } from "lucide-react";
 import {
   commands,
   events,
@@ -43,6 +44,20 @@ const NAV_KEYS = new Set([
   "PageUp",
   "PageDown",
 ]);
+
+/**
+ * `original` (stored lowercase) with the capitals of the words `shown` in
+ * its place: "Claude Code" goes back to "Cloud Code"; "GitHub" to "Guit hub".
+ */
+function withCapitals(original: string, shown: string): string {
+  const from = shown.split(/\s+/);
+  const words = original.split(" ");
+  const capital = (i: number) =>
+    /^\p{Lu}/u.test(from.length === words.length ? from[i] : i ? "" : from[0]);
+  return words
+    .map((w, i) => (capital(i) ? w.charAt(0).toUpperCase() + w.slice(1) : w))
+    .join(" ");
+}
 
 /**
  * recording: microphone on. finishing: the last segment is being finalized.
@@ -81,6 +96,9 @@ export default function Composer() {
   // on a learned word.
   const [learnNote, setLearnNote] = useState<string | null>(null);
   const [caretNote, setCaretNote] = useState<string | null>(null);
+  // A click on a learned word opens a tip above it: what was heard, and undo.
+  const [tipOpen, setTipOpen] = useState(false);
+  const tip = useRef<HTMLDivElement>(null);
 
   /** Rust reports error codes; unknown ones show as they are. */
   const errorText = (code: string) =>
@@ -135,6 +153,7 @@ export default function Composer() {
     setNotice(null);
     setLearnNote(null);
     setCaretNote(null);
+    setTipOpen(false);
     window.clearTimeout(learnTimer.current);
     setLevel(0);
   }, []);
@@ -347,6 +366,7 @@ export default function Composer() {
     else setDraft(ta.value);
     checkLearning();
     updateCaretNote();
+    setTipOpen(false);
   };
 
   const learned: LearnedItem[] = info?.learned ?? [];
@@ -369,15 +389,19 @@ export default function Composer() {
     }, 400);
   };
 
-  /** The caret on a learned word says so, and what recognition heard. */
-  const updateCaretNote = () => {
+  /** The learned word under a collapsed caret, if any. */
+  const markAtCaret = () => {
     const ta = editor.current;
-    if (!ta || !terms.length || ta.selectionStart !== ta.selectionEnd)
-      return setCaretNote(null);
+    if (!ta || !terms.length || ta.selectionStart !== ta.selectionEnd) return;
     const at = ta.selectionStart;
-    const mark = marks(model.current.doc, terms).find(
+    return marks(model.current.doc, terms).find(
       (m) => m.start <= at && at <= m.end,
     );
+  };
+
+  /** The caret on a learned word says so, and what recognition heard. */
+  const updateCaretNote = () => {
+    const mark = markAtCaret();
     const item = mark && learned[mark.index];
     setCaretNote(
       !item
@@ -394,6 +418,51 @@ export default function Composer() {
       backdrop.current.scrollTop = editor.current.scrollTop;
   };
   useLayoutEffect(syncBackdrop);
+
+  /**
+   * Puts back what recognition heard, as the user's own edit (so Ctrl+Z
+   * restores the learned word). Inserting then un-learns it in Rust.
+   */
+  const undoCorrection = () => {
+    const mark = markAtCaret();
+    const item = mark && learned[mark.index];
+    setTipOpen(false);
+    if (!mark || !item) return;
+    const draft = draftOf(model.current);
+    const original = withCapitals(
+      item.original,
+      draft.slice(mark.start, mark.end),
+    );
+    const caret = mark.start + original.length;
+    render(
+      onUserInput(
+        model.current,
+        draft.slice(0, mark.start) + original + draft.slice(mark.end),
+        caret,
+        Date.now(),
+      ),
+      caret,
+    );
+    setCaretNote(null);
+    checkLearning();
+    editor.current?.focus();
+  };
+
+  // The tip sits just above its word (below it at the top of the window).
+  const tipMark = tipOpen ? markAtCaret() : undefined;
+  const tipItem = tipMark && learned[tipMark.index];
+  useLayoutEffect(() => {
+    const el = tip.current;
+    const word =
+      tipMark &&
+      backdrop.current?.querySelector(`[data-start="${tipMark.start}"]`);
+    if (!el || !word || !el.parentElement) return;
+    const field = el.parentElement.getBoundingClientRect();
+    const line = word.getClientRects()[0];
+    const above = line.top - field.top - el.offsetHeight - 4;
+    el.style.top = `${line.top - el.offsetHeight - 4 >= 0 ? above : line.bottom - field.top + 4}px`;
+    el.style.left = `${Math.max(0, Math.min(line.left - field.left, field.width - el.offsetWidth))}px`;
+  });
 
   /** A click or arrow key moved the caret: new speech goes there. */
   const followCaret = () => {
@@ -484,7 +553,7 @@ export default function Composer() {
     for (const m of marks(model.current.doc, terms)) {
       backdropText.push(
         draft.slice(at, m.start),
-        <span key={m.start} className="composer-learned">
+        <span key={m.start} data-start={m.start} className="composer-learned">
           {draft.slice(m.start, m.end)}
         </span>,
       );
@@ -546,17 +615,48 @@ export default function Composer() {
             {backdropText}
           </div>
         )}
+        {tipItem && (
+          // mousedown would take the focus (and the caret) from the editor.
+          <div
+            ref={tip}
+            className="composer-tip"
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            <span className="composer-tip-original">{tipItem.original}</span>
+            <button
+              type="button"
+              onClick={undoCorrection}
+              aria-label={t("composer.undoCorrection", {
+                original: tipItem.original,
+              })}
+              title={t("composer.undoCorrection", {
+                original: tipItem.original,
+              })}
+            >
+              <Undo2 width={13} height={13} aria-hidden />
+            </button>
+          </div>
+        )}
         <textarea
           ref={editor}
-          onScroll={syncBackdrop}
+          onScroll={() => {
+            syncBackdrop();
+            setTipOpen(false);
+          }}
           className="composer-editor"
-          spellCheck
+          spellCheck={false}
           autoFocus
           placeholder={t("composer.placeholder")}
           onInput={onInput}
           onKeyDown={onKeyDown}
-          onKeyUp={(e) => NAV_KEYS.has(e.key) && followCaret()}
-          onMouseUp={followCaret}
+          onKeyUp={(e) => {
+            if (NAV_KEYS.has(e.key)) followCaret();
+            setTipOpen(false);
+          }}
+          onMouseUp={() => {
+            followCaret();
+            setTipOpen(markAtCaret() !== undefined);
+          }}
           onBeforeInput={onBeforeInput}
           onCompositionStart={() => (composing.current = true)}
           onCompositionEnd={onCompositionEnd}

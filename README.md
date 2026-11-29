@@ -40,10 +40,14 @@ locally.
 **No special hardware.** Runs on any CPU and uses the GPU when there is one
 (Vulkan on Windows), NVIDIA or not.
 
-**Learns from you (next).** Every correction you make in the composer is kept
-as "what the model heard → what you meant", in memory only for now. The next
-phase turns them into vocabulary the app applies by itself: fixing a word is
-all it takes, and fixing it back undoes it. See the [roadmap](docs/ROADMAP.md).
+**Learns from you.** Fix a misrecognized word in the Live Composer ("Cloud
+Code" → "Claude Code") and insert the text: that is the whole interaction.
+After one fix the word becomes a hint the model gets; after fixes in two
+sessions the app corrects it by itself, in the composer and in Quick
+Dictation. Learned words get a dotted underline; click one to see what the
+model heard and undo it, which also teaches the app it was wrong. One-off
+rewrites ("eu acho que" → "na minha opinião") are never learned, and nothing
+leaves your computer.
 
 ![The Live Composer in light mode with the optional buttons: Pause, Stop & review, Cancel, Copy, Insert](docs/images/live-composer-light.png)
 
@@ -81,6 +85,23 @@ In the Live Composer:
 - Drag the status line to move the card; it reopens where you left it.
 - Buttons (pause, stop, cancel, copy, insert) are optional:
   **Settings → General → Live Composer Buttons**.
+- A word with a dotted underline was learned from your corrections. Click it:
+  a small tip above it shows what the model heard, with an undo arrow.
+
+**Settings → Vocabulary** is one list of the words recognition should get
+right, whether you added them or the app learned them:
+
+- **Add a word** yourself: a word alone ("Firecrawl") is given to the model
+  every time, from the first dictation. With what is usually heard ("Guit
+  Hub" → "GitHub") it is also corrected in the text, right away.
+- **Learned words** come from your corrections. Each shows its level: Hint
+  (given to the model), Active (also corrected in the text) or Not applied
+  (changed back too often).
+- Edit any word with its pencil, or delete it. Giving one of your words what
+  is heard turns it into a correction; clearing it turns it back.
+- "Learn From My Corrections" turns learning on or off. Export and Import
+  move the whole list (as JSON) to another computer; "Delete Learned" asks
+  first and keeps your own words.
 
 ## Build from source
 
@@ -96,6 +117,66 @@ bun run tauri build                        # optimized executable + installers
 ```
 
 Tests: [docs/TESTING.md](docs/TESTING.md).
+
+## Implementation notes
+
+The main decisions so far, with the details in the linked docs.
+
+**Live Composer (phase 2)**
+
+- Recognition owns a base text; each user edit is an override anchored in
+  it, moved through a word diff on every recognition update, so edits are
+  never overwritten (`src/composer/reconcile.ts`, see
+  [ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+- The editor is a plain `<textarea>` (native caret, selection, undo, IME),
+  with the browser spell checker off: its red squiggles clashed with live
+  text and with the learned-word underline.
+
+**Learning from corrections (phase 3, `src-tauri/src/learning/`)**
+
+- Learning is implicit: inserting composer text is the approval; closing it
+  with `Esc` or × learns nothing. Only the fixed phrases, counts, model and
+  language are stored, in `learning.db` in the app data folder; never
+  sentences or audio.
+- Fix or rewrite (`classify.rs`): few words on each side, sounding alike
+  (Soundex and edit distance), or spelled like a term (inner capitals,
+  joined words, digits). Case or punctuation changes of common words,
+  deletions and insertions are ignored.
+- The composer reports only the changed words, so a fixed word is widened
+  over the capitalized words that follow it: double-clicking "Cloud" in
+  "Cloud Code" and typing "Claude" learns "Claude Code".
+- Levels (`store.rs`, thresholds in `earned`): one fix gives a Hint (model
+  vocabulary, merged after your custom words), fixes in two sessions make it
+  Active (fuzzy correction for models without vocabulary, and an exact
+  phrase replacement for multi-word phrases, in final text and live
+  previews). A single common word never becomes a phrase replacement.
+- Un-learning: changing a learned word back (typing, or the undo tip), or
+  leaving a learned phrase as recognized in an inserted text, drops it one
+  level; it then needs fixes in two new sessions to come back.
+- Everything is local and reversible: the "Learn From My Corrections" switch
+  stops recording and applying at once; Settings can edit, delete, delete
+  all, export and import (imports are validated and limited to 5 MB).
+
+**Settings**
+
+- Handy's Custom Words and the learned words are one list in Settings →
+  Vocabulary. Storage did not change, so nothing had to be migrated: your
+  own words stay in `settings.custom_words` (still Handy's format), pairs
+  and learned items in `learning.db`. A pair added by hand is Active at
+  once and shows "Added by you" (it has no sessions). Exports hold both;
+  older learned-only exports still import. The Advanced page is otherwise
+  Handy's.
+- User data is never reset by an update: changes to stored data are
+  additive, old files keep loading, and destructive actions ask first.
+
+**Working on this repository**
+
+- One branch per phase; nothing is committed, pushed or released without the
+  owner's go-ahead. Test with the debug build
+  (`bun run tauri build --debug --no-bundle`); on Windows a running copy of
+  the app locks its files, so close it before building.
+- Checks: `cargo test --lib`, `bun run test:composer`, `bunx playwright
+test`, lint, format and translations ([TESTING.md](docs/TESTING.md)).
 
 ## Documentation
 

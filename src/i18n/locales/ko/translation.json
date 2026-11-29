@@ -474,12 +474,6 @@
         "description": "오디오 피드백 사운드의 볼륨 조절"
       }
     },
-    "vocabulary": {
-      "groups": {
-        "custom": "Your Words",
-        "learning": "Learning"
-      }
-    },
     "advanced": {
       "groups": {
         "app": "앱",
@@ -610,13 +604,13 @@
           "label": "Learn From My Corrections",
           "description": "When you fix a misrecognized word in the Live Composer and insert the text, the app learns it: first as a hint to the model, then, after fixes in two sessions, it corrects the word by itself. Everything stays on this computer."
         },
-        "title": "Learned Words",
-        "description": "Words learned from your corrections. Delete any that shouldn't be there; changing a learned word back in the Live Composer also un-learns it.",
+        "title": "Words",
+        "description": "Words and names recognition should get right. Add them yourself, with what is usually heard if you know it, or let the app learn them from your corrections in the Live Composer. A word alone is always given to the model; with what is heard, that is also corrected in the text.",
         "import": "Import",
         "export": "Export",
-        "deleteAll": "Delete Everything",
-        "deleteAllConfirm": "Delete everything learned from your corrections? This can't be undone.",
-        "empty": "Nothing learned yet. Fix a misrecognized word in the Live Composer and insert the text.",
+        "deleteAll": "Delete Learned",
+        "deleteAllConfirm": "Delete everything learned from your corrections and the pairs you added? Your own words stay. This can't be undone.",
+        "empty": "No words yet. Add one above, or fix a misrecognized word in the Live Composer and insert the text.",
         "was": "was “{{original}}”",
         "sessions_one": "Fixed in {{count}} session",
         "sessions_other": "Fixed in {{count}} sessions",
@@ -626,7 +620,24 @@
           "hint": "Hint",
           "active": "Active",
           "removed": "Not applied"
-        }
+        },
+        "edit": {
+          "label": "Edit {{term}}",
+          "corrected": "Right word",
+          "was": "was",
+          "save": "Save",
+          "cancel": "Cancel",
+          "invalid": "Check the word (up to 50 characters). What is heard is optional: up to 3 words, different from the word.",
+          "duplicate": "That correction is already learned."
+        },
+        "add": {
+          "word": "Word or name",
+          "heard": "Heard as (optional)",
+          "button": "Add"
+        },
+        "own": "Your word",
+        "ownTitle": "Given to the model every time",
+        "addedByYou": "Added by you"
       },
       "voiceActivityDetection": {
         "title": "음성 활동 감지",
@@ -1081,6 +1092,7 @@
     },
     "learnsOnInsert": "Learns on insert: {{term}}",
     "learned": "Learned",
-    "learnedWas": "Learned · was “{{original}}”"
+    "learnedWas": "Learned · was “{{original}}”",
+    "undoCorrection": "Change back to “{{original}}”"
   }
 }

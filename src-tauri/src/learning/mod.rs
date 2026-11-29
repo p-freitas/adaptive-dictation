@@ -290,6 +290,22 @@ pub fn learning_delete(app: AppHandle, id: i64) -> Result<(), String> {
     Ok(())
 }
 
+/// Rewrites a learned item. Errors: "invalid", "duplicate" or a message.
+#[tauri::command]
+#[specta::specta]
+pub fn learning_update(
+    app: AppHandle,
+    id: i64,
+    original: String,
+    corrected: String,
+) -> Result<(), String> {
+    store(&app)?
+        .update(id, &original, &corrected)
+        .map_err(|e| e.to_string())?;
+    publish(&app);
+    Ok(())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn learning_delete_all(app: AppHandle) -> Result<(), String> {
@@ -298,16 +314,54 @@ pub fn learning_delete_all(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Writes everything learned to `path` as JSON.
+/// Adds a pair by hand: `corrected` is what to write when `original` is heard.
+#[tauri::command]
+#[specta::specta]
+pub fn learning_add(app: AppHandle, original: String, corrected: String) -> Result<(), String> {
+    store(&app)?
+        .add(&original, &corrected, chrono::Utc::now().timestamp())
+        .map_err(|e| e.to_string())?;
+    publish(&app);
+    Ok(())
+}
+
+/// The vocabulary file: the user's own words and what was learned.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct VocabularyFile {
+    #[serde(default)]
+    words: Vec<String>,
+    #[serde(default)]
+    learned: Vec<LearnedItem>,
+}
+
+/// Longest own word accepted from a file, as in the Settings field.
+const MAX_WORD: usize = 50;
+
+/// An own word from a file, cleaned the way the Settings field cleans it.
+fn own_word(word: &str) -> Option<String> {
+    let word = word
+        .replace(['<', '>', '"', '\''], "")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    (!word.is_empty() && word.chars().count() <= MAX_WORD).then_some(word)
+}
+
+/// Writes the whole vocabulary (own words and learned items) to `path`.
 #[tauri::command]
 #[specta::specta]
 pub fn learning_export(app: AppHandle, path: String) -> Result<(), String> {
-    let items = store(&app)?.items().map_err(|e| e.to_string())?;
-    let json = serde_json::to_string_pretty(&items).map_err(|e| e.to_string())?;
+    let file = VocabularyFile {
+        words: get_settings(&app).custom_words,
+        learned: store(&app)?.items().map_err(|e| e.to_string())?,
+    };
+    let json = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
     std::fs::write(path, json).map_err(|e| e.to_string())
 }
 
-/// Adds the items of a file written by `learning_export`. Returns how many.
+/// Adds what a vocabulary file holds to what is already here; nothing is
+/// removed. Reads files from `learning_export` and the older learned-only
+/// list. Returns how many words and items were added or updated.
 #[tauri::command]
 #[specta::specta]
 pub fn learning_import(app: AppHandle, path: String) -> Result<u32, String> {
@@ -316,10 +370,37 @@ pub fn learning_import(app: AppHandle, path: String) -> Result<u32, String> {
         return Err("file_too_large".into());
     }
     let json = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
-    let items: Vec<LearnedItem> = serde_json::from_str(&json).map_err(|_| "invalid_file")?;
-    let imported = store(&app)?.import(&items).map_err(|e| e.to_string())?;
+    let file = parse_vocabulary(&json).ok_or("invalid_file")?;
+    let imported = store(&app)?
+        .import(&file.learned)
+        .map_err(|e| e.to_string())?;
+
+    let mut settings = get_settings(&app);
+    let before = settings.custom_words.len();
+    for word in file.words.iter().filter_map(|w| own_word(w)) {
+        if !settings.custom_words.contains(&word) {
+            settings.custom_words.push(word);
+        }
+    }
+    let added = settings.custom_words.len() - before;
+    if added > 0 {
+        crate::settings::write_settings(&app, settings);
+    }
     publish(&app);
-    Ok(imported as u32)
+    Ok((imported + added) as u32)
+}
+
+/// A vocabulary file, or the learned-only list older versions exported.
+fn parse_vocabulary(json: &str) -> Option<VocabularyFile> {
+    serde_json::from_str::<VocabularyFile>(json)
+        .ok()
+        .or_else(|| {
+            let learned = serde_json::from_str::<Vec<LearnedItem>>(json).ok()?;
+            Some(VocabularyFile {
+                words: Vec::new(),
+                learned,
+            })
+        })
 }
 
 #[cfg(test)]
@@ -397,7 +478,8 @@ mod tests {
         ingest(&s, &[partial], "usar o cloud Code agora", "m", "pt", 3);
         assert_eq!(level(&s), Level::Hint);
 
-        ingest(&s, &[fix("Claude Code", "cloud code")], "", "m", "pt", 4);
+        // The composer's undo keeps the capitals: "Claude Code" → "Cloud Code".
+        ingest(&s, &[fix("Claude Code", "Cloud Code")], "", "m", "pt", 4);
         assert_eq!(level(&s), Level::Removed);
         // The change back is never learned as a fix of its own.
         assert_eq!(s.items().unwrap().len(), 1);
@@ -445,6 +527,20 @@ mod tests {
             "Uso o Claude Code na cloud, e o open bote."
         );
         assert_eq!(a.replace("cloudcode"), "cloudcode");
+    }
+
+    #[test]
+    fn vocabulary_files_old_and_new_are_read() {
+        let old = serde_json::to_string(&vec![item("guit hub", "GitHub", Level::Hint)]).unwrap();
+        let file = parse_vocabulary(&old).unwrap();
+        assert_eq!((file.words.len(), file.learned.len()), (0, 1));
+
+        let new = r#"{"words": ["Handy", " <cjpais> "], "learned": []}"#;
+        let file = parse_vocabulary(new).unwrap();
+        let words: Vec<_> = file.words.iter().filter_map(|w| own_word(w)).collect();
+        assert_eq!(words, ["Handy", "cjpais"]);
+        assert!(parse_vocabulary("{\"words\": 3}").is_none());
+        assert!(own_word(&"x".repeat(51)).is_none());
     }
 
     #[test]

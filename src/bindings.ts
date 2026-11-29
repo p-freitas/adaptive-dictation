@@ -1136,6 +1136,28 @@ async learningDelete(id: number) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Rewrites a learned item. Errors: "invalid", "duplicate" or a message.
+ */
+async learningUpdate(id: number, original: string, corrected: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("learning_update", { id, original, corrected }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Adds a pair by hand: `corrected` is what to write when `original` is heard.
+ */
+async learningAdd(original: string, corrected: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("learning_add", { original, corrected }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async learningDeleteAll() : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("learning_delete_all") };
@@ -1145,7 +1167,7 @@ async learningDeleteAll() : Promise<Result<null, string>> {
 }
 },
 /**
- * Writes everything learned to `path` as JSON.
+ * Writes the whole vocabulary (own words and learned items) to `path`.
  */
 async learningExport(path: string) : Promise<Result<null, string>> {
     try {
@@ -1156,7 +1178,9 @@ async learningExport(path: string) : Promise<Result<null, string>> {
 }
 },
 /**
- * Adds the items of a file written by `learning_export`. Returns how many.
+ * Adds what a vocabulary file holds to what is already here; nothing is
+ * removed. Reads files from `learning_export` and the older learned-only
+ * list. Returns how many words and items were added or updated.
  */
 async learningImport(path: string) : Promise<Result<number, string>> {
     try {

@@ -845,6 +845,8 @@ pub fn run(cli_args: CliArgs) {
             learning::learning_check,
             learning::learning_items,
             learning::learning_delete,
+            learning::learning_update,
+            learning::learning_add,
             learning::learning_delete_all,
             learning::learning_export,
             learning::learning_import,

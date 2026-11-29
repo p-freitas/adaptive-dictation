@@ -474,12 +474,6 @@
         "description": "Ajustar o volume dos sons de feedback de áudio"
       }
     },
-    "vocabulary": {
-      "groups": {
-        "custom": "Suas palavras",
-        "learning": "Aprendizado"
-      }
-    },
     "advanced": {
       "groups": {
         "app": "Aplicativo",
@@ -610,13 +604,13 @@
           "label": "Aprender com minhas correções",
           "description": "Quando você corrige uma palavra mal reconhecida no Live Composer e insere o texto, o app aprende: primeiro como dica para o modelo e, depois de correções em duas sessões, corrigindo a palavra sozinho. Tudo fica neste computador."
         },
-        "title": "Palavras aprendidas",
-        "description": "Palavras aprendidas com as suas correções. Apague as que não deveriam estar aqui; desfazer uma palavra aprendida no Live Composer também a desaprende.",
+        "title": "Palavras",
+        "description": "Palavras e nomes que o reconhecimento deve acertar. Adicione você mesmo, com o que costuma ser ouvido se souber, ou deixe o app aprender com as suas correções no Live Composer. Uma palavra sozinha vai sempre para o modelo; com o que é ouvido, isso também é corrigido no texto.",
         "import": "Importar",
         "export": "Exportar",
-        "deleteAll": "Apagar tudo",
-        "deleteAllConfirm": "Apagar tudo o que foi aprendido com as suas correções? Não dá para desfazer.",
-        "empty": "Nada aprendido ainda. Corrija uma palavra mal reconhecida no Live Composer e insira o texto.",
+        "deleteAll": "Apagar aprendidas",
+        "deleteAllConfirm": "Apagar tudo o que foi aprendido com as suas correções e os pares que você adicionou? As suas palavras continuam. Não dá para desfazer.",
+        "empty": "Nenhuma palavra ainda. Adicione uma acima, ou corrija uma palavra mal reconhecida no Live Composer e insira o texto.",
         "was": "era “{{original}}”",
         "sessions_one": "Corrigida em {{count}} sessão",
         "sessions_other": "Corrigida em {{count}} sessões",
@@ -626,7 +620,24 @@
           "hint": "Dica",
           "active": "Ativa",
           "removed": "Não aplicada"
-        }
+        },
+        "edit": {
+          "label": "Editar {{term}}",
+          "corrected": "Palavra certa",
+          "was": "era",
+          "save": "Salvar",
+          "cancel": "Cancelar",
+          "invalid": "Confira a palavra (até 50 caracteres). O que é ouvido é opcional: até 3 palavras, diferente da palavra.",
+          "duplicate": "Essa correção já foi aprendida."
+        },
+        "add": {
+          "word": "Palavra ou nome",
+          "heard": "Ouvido como (opcional)",
+          "button": "Adicionar"
+        },
+        "own": "Sua palavra",
+        "ownTitle": "Enviada ao modelo sempre",
+        "addedByYou": "Adicionada por você"
       },
       "voiceActivityDetection": {
         "title": "Detecção de atividade de voz",
@@ -1081,6 +1092,7 @@
     },
     "learnsOnInsert": "Aprende ao inserir: {{term}}",
     "learned": "Aprendido",
-    "learnedWas": "Aprendido · era “{{original}}”"
+    "learnedWas": "Aprendido · era “{{original}}”",
+    "undoCorrection": "Voltar para “{{original}}”"
   }
 }

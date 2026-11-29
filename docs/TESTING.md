@@ -4,14 +4,14 @@
 
 Run from the repository root (Windows notes: [BUILD.md](../BUILD.md)).
 
-| Command                                                                                           | What it covers                                                                                                                                                                                                                     |
-| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cd src-tauri; cargo test --lib`                                                                  | Rust unit tests: Handy's suite plus the new decode-policy, chunker, paste-safety and learning (`learning::`) tests.                                                                                                                |
-| `bun run test:composer`                                                                           | Live Composer document model with simulated recognition events (`src/composer/reconcile.test.ts`).                                                                                                                                 |
-| `bunx playwright test`                                                                            | Browser tests; `tests/composer.spec.ts` runs the real composer window against a fake Tauri IPC. Needs `bunx playwright install chromium` once. If the dev server is slow to start, run `bunx vite dev` first and leave it running. |
-| `bun run test:keyboard`                                                                           | Handy's keyboard helper checks.                                                                                                                                                                                                    |
-| `bunx tsc --noEmit`, `bun run lint`, `bunx prettier --check .`, `cd src-tauri; cargo fmt --check` | Types, lint, formatting.                                                                                                                                                                                                           |
-| `bun run check:translations`                                                                      | Every locale has every key.                                                                                                                                                                                                        |
+| Command                                                                                           | What it covers                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cd src-tauri; cargo test --lib`                                                                  | Rust unit tests: Handy's suite plus the new decode-policy, chunker, paste-safety and learning (`learning::`) tests.                                                                                                                                                                                      |
+| `bun run test:composer`                                                                           | Live Composer document model with simulated recognition events (`src/composer/reconcile.test.ts`).                                                                                                                                                                                                       |
+| `bunx playwright test`                                                                            | Browser tests; `tests/composer.spec.ts` runs the real composer window and `tests/vocabulary.spec.ts` the Vocabulary list (`tests/harness/`) against a fake Tauri IPC. Needs `bunx playwright install chromium` once. If the dev server is slow to start, run `bunx vite dev` first and leave it running. |
+| `bun run test:keyboard`                                                                           | Handy's keyboard helper checks.                                                                                                                                                                                                                                                                          |
+| `bunx tsc --noEmit`, `bun run lint`, `bunx prettier --check .`, `cd src-tauri; cargo fmt --check` | Types, lint, formatting.                                                                                                                                                                                                                                                                                 |
+| `bun run check:translations`                                                                      | Every locale has every key.                                                                                                                                                                                                                                                                              |
 
 ### Requirement coverage (phase 2)
 
@@ -108,8 +108,8 @@ v3 Turbo, Parakeet TDT 0.6B v3, or Nemotron Streaming 3.5).
 
 ### Learning from corrections (phase 3)
 
-Settings → Vocabulary has the user's Custom Words and, under Learning, "Learn
-From My Corrections" (on) and "Learned Words". To see what reaches the model, turn on debug logging
+Settings → Vocabulary has "Learn From My Corrections" (on) and one list of
+your own words and the learned ones. To see what reaches the model, turn on debug logging
 (`Ctrl+Shift+D`) and look for `transcribe-cpp run: … vocabulary_terms=N`
 and the `Learning:` lines in the log.
 
@@ -128,14 +128,21 @@ and the `Learning:` lines in the log.
 4. Switch to a model with `vocabulary_terms=0` in the log (no vocabulary
    support): an Active word is still corrected (fuzzy correction and the
    phrase replacement).
-5. Un-learning: in the composer, change an underlined "Claude Code" back to
-   "cloud code" and insert. The item drops a level (Active → Hint → Not
-   applied); it needs fixes in two new sessions to come back.
+5. Un-learning: in the composer, click an underlined "Claude Code": a small
+   tip above it shows "cloud code" and an undo arrow. Click the arrow: the
+   text becomes "Cloud Code" and the underline goes (`Ctrl+Z` brings it
+   back). Insert. Changing the word back by typing works the same way. The
+   item drops a level (Active → Hint → Not applied); it needs fixes in two
+   new sessions to come back.
 6. Rewrites are not learned: replace "eu acho que" with "na minha opinião"
    and insert: no "Learns on insert", nothing new in the list.
 7. Closing with `Esc` or × learns nothing.
-8. Export, Delete Everything (it asks first), Import the exported file: the
-   list comes back. Delete one item with its ×.
+8. Add "Firecrawl" alone: it shows as "Your word". Add "GitHub" with "Guit
+   Hub" heard: it shows Active, "Added by you", and "guit hub" is written
+   "GitHub" from the next dictation. Your words from before are all still
+   there. Export, Delete Learned (it asks first and keeps your words),
+   Import the exported file: the list comes back. Delete one item with its ×. Edit one with its pencil
+   (Enter saves, Esc cancels): the composer uses the new form next time.
 9. Turn the setting off: no underline, no "Learns on insert", no
    correction; inserting learns nothing. Turn it back on: it applies again.
 10. Light and dark theme: the underline is visible in both and stays under

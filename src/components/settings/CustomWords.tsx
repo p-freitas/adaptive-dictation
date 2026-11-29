@@ -12,7 +12,7 @@ interface CustomWordsProps {
   grouped?: boolean;
 }
 
-const normalizeCustomWord = (word: string) =>
+export const normalizeCustomWord = (word: string) =>
   word
     .replace(/[<>"']/g, "")
     .replace(/\s+/g, " ")
