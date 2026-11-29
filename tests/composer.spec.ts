@@ -51,7 +51,10 @@ const fakeTauri = () => {
             model: "Whisper Large v3 Turbo",
             preview: "chunked",
             show_controls: w.__showControls === true,
+            learned: w.__learned ?? [],
           };
+        case "learning_check":
+          return w.__learnCheck ?? null;
         case "composer_resume":
           return nextStream++;
         case "get_app_settings":
@@ -379,4 +382,142 @@ test("events from an earlier session are ignored", async ({ page }) => {
   });
   await live(page, 7, "stream desconhecido");
   await expect(editor(page)).toHaveValue("sessão atual");
+});
+
+/* ---------- learning ------------------------------------------------------- */
+
+const learnedItem = (original: string, corrected: string, level: string) => ({
+  id: 1,
+  original,
+  corrected,
+  times: 2,
+  sessions: 2,
+  streak: 2,
+  negatives: 0,
+  level,
+  model: "m",
+  language: "pt",
+  first_seen: 0,
+  last_seen: 0,
+});
+
+async function withLearned(
+  page: Page,
+  items: unknown[],
+  check: string | null = null,
+) {
+  await page.addInitScript(
+    ([items, check]) => {
+      (window as any).__learned = items;
+      (window as any).__learnCheck = check;
+    },
+    [items, check] as const,
+  );
+  await page.reload();
+  await expect(page.getByRole("status")).toHaveText(/listening|ouvindo/i);
+}
+
+const learnedMarks = (page: Page) => page.locator(".composer-learned");
+
+test("learned words get a dotted underline aligned with the text", async ({
+  page,
+}) => {
+  // About the size of the real window, so the text wraps and scrolls.
+  await page.setViewportSize({ width: 460, height: 160 });
+  await withLearned(page, [learnedItem("cloud code", "Claude Code", "active")]);
+  const filler = "uma frase longa que quebra a linha várias vezes ".repeat(6);
+  await live(page, 1, `${filler}\n\nabra o Claude Code\n${filler}Claude Code`);
+  await expect(learnedMarks(page)).toHaveCount(2);
+  await expect(learnedMarks(page).first()).toHaveText("Claude Code");
+
+  const geometry = () =>
+    page.evaluate(() => {
+      const ta = document.querySelector("textarea")!;
+      const back = document.querySelector(".composer-backdrop")!;
+      const top = back.getBoundingClientRect().top;
+      return {
+        widths: [ta.clientWidth, back.clientWidth],
+        heights: [ta.scrollHeight, back.scrollHeight],
+        scroll: [ta.scrollTop, back.scrollTop],
+        // Each mark's line offset from the top of the text, in pixels.
+        lines: [...document.querySelectorAll(".composer-learned")].map(
+          (m) => m.getBoundingClientRect().top - top + back.scrollTop,
+        ),
+      };
+    });
+
+  // Same width (scrollbar included) and same wrapping: same height.
+  let g = await geometry();
+  expect(g.widths[0]).toBe(g.widths[1]);
+  expect(g.heights[0]).toBe(g.heights[1]);
+  expect(g.heights[0]).toBeGreaterThan(
+    await editor(page).evaluate((ta: HTMLTextAreaElement) => ta.clientHeight),
+  );
+  // Marks sit on the 20px line grid of the editor (2px top padding).
+  for (const y of g.lines) expect((y - 2) % 20).toBeLessThan(4);
+
+  // Scrolling the editor scrolls the marks with it.
+  await editor(page).evaluate((ta: HTMLTextAreaElement) => {
+    ta.scrollTop = 60;
+  });
+  await expect.poll(async () => (await geometry()).scroll[1]).toBe(60);
+  g = await geometry();
+  expect(g.scroll[0]).toBe(g.scroll[1]);
+});
+
+test("editing a learned word takes its mark away", async ({ page }) => {
+  await withLearned(page, [learnedItem("cloud", "Claude", "hint")]);
+  await live(page, 1, "pergunte ao Claude agora");
+  await expect(learnedMarks(page)).toHaveCount(1);
+  await select(page, "Claude");
+  await page.keyboard.type("Claudia");
+  await expect(editor(page)).toHaveValue("pergunte ao Claudia agora");
+  await expect(learnedMarks(page)).toHaveCount(0);
+});
+
+test("the caret on a learned word says what recognition heard", async ({
+  page,
+}) => {
+  await withLearned(page, [
+    learnedItem("cloud code", "Claude Code", "active"),
+    learnedItem("guit hub", "GitHub", "hint"),
+  ]);
+  await live(page, 1, "use o Claude Code e o GitHub");
+  const caretAt = async (text: string) => {
+    await editor(page).evaluate((ta: HTMLTextAreaElement, t) => {
+      ta.focus();
+      const at = ta.value.indexOf(t) + 1;
+      ta.setSelectionRange(at, at);
+    }, text);
+    await page.keyboard.press("ArrowRight");
+  };
+  await caretAt("Claude");
+  await expect(page.getByRole("status")).toHaveText(
+    /(learned|aprendido) · (was|era) “cloud code”/i,
+  );
+  await caretAt("GitHub");
+  await expect(page.getByRole("status")).toHaveText(/^(learned|aprendido)$/i);
+  await caretAt("use");
+  await expect(page.getByRole("status")).toHaveText(/listening|ouvindo/i);
+});
+
+test("a recognition fix says it will be learned on insert", async ({
+  page,
+}) => {
+  // Rust widens the changed word to the name it belongs to.
+  await withLearned(page, [], "Claude Code");
+  await live(page, 1, "quero usar o Cloud Code hoje");
+  // A double-click fixes one word of the name.
+  await select(page, "Cloud");
+  await page.keyboard.type("Claude");
+  await expect(page.getByRole("status")).toHaveText(
+    /(learns on insert|aprende ao inserir): Claude Code/i,
+  );
+  // The check runs once typing settles, on the edit as it ended up.
+  const check = (await calls(page, "learning_check")).at(-1);
+  expect(check.args.record).toMatchObject({
+    original: "Cloud",
+    corrected: "Claude",
+    after: " Code hoje",
+  });
 });

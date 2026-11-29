@@ -15,6 +15,7 @@
   "sidebar": {
     "general": "Geral",
     "models": "Modelos",
+    "vocabulary": "Vocabulário",
     "advanced": "Avançado",
     "postProcessing": "Pós-Processamento",
     "history": "Histórico",
@@ -473,6 +474,12 @@
         "description": "Ajustar o volume dos sons de feedback de áudio"
       }
     },
+    "vocabulary": {
+      "groups": {
+        "custom": "Suas palavras",
+        "learning": "Aprendizado"
+      }
+    },
     "advanced": {
       "groups": {
         "app": "Aplicativo",
@@ -597,6 +604,29 @@
         "add": "Adicionar",
         "remove": "Remover {{word}}",
         "duplicate": "\"{{word}}\" já existe"
+      },
+      "learning": {
+        "toggle": {
+          "label": "Aprender com minhas correções",
+          "description": "Quando você corrige uma palavra mal reconhecida no Live Composer e insere o texto, o app aprende: primeiro como dica para o modelo e, depois de correções em duas sessões, corrigindo a palavra sozinho. Tudo fica neste computador."
+        },
+        "title": "Palavras aprendidas",
+        "description": "Palavras aprendidas com as suas correções. Apague as que não deveriam estar aqui; desfazer uma palavra aprendida no Live Composer também a desaprende.",
+        "import": "Importar",
+        "export": "Exportar",
+        "deleteAll": "Apagar tudo",
+        "deleteAllConfirm": "Apagar tudo o que foi aprendido com as suas correções? Não dá para desfazer.",
+        "empty": "Nada aprendido ainda. Corrija uma palavra mal reconhecida no Live Composer e insira o texto.",
+        "was": "era “{{original}}”",
+        "sessions_one": "Corrigida em {{count}} sessão",
+        "sessions_other": "Corrigida em {{count}} sessões",
+        "delete": "Apagar {{term}}",
+        "failed": "Não foi possível atualizar as palavras aprendidas.",
+        "level": {
+          "hint": "Dica",
+          "active": "Ativa",
+          "removed": "Não aplicada"
+        }
       },
       "voiceActivityDetection": {
         "title": "Detecção de atividade de voz",
@@ -1048,6 +1078,9 @@
       "paste_blocked": "Essa janela roda como administrador e não aceita entrada. Copie o texto.",
       "paste_failed": "Não foi possível inserir o texto. Copie-o.",
       "empty": "Não há texto para inserir."
-    }
+    },
+    "learnsOnInsert": "Aprende ao inserir: {{term}}",
+    "learned": "Aprendido",
+    "learnedWas": "Aprendido · era “{{original}}”"
   }
 }

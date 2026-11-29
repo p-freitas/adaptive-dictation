@@ -22,9 +22,10 @@ Most of this file is Handy's own guidance and still applies; where it says
 - Never point anything at Handy's distribution infrastructure: updates stay
   off (`HAS_UPDATE_CHANNEL` in `settings.rs`), no signing commands. Model
   downloads from Hugging Face / Handy's public model mirror are fine.
-- Privacy: no audio or text leaves the machine by default; learning data
-  (`ComposerManager::corrections`) stays in memory until a phase-3 design
-  with user consent and deletion exists.
+- Privacy: no audio or text leaves the machine by default. Learning
+  (`src-tauri/src/learning/`) keeps only fixed phrases and counts in the
+  local `learning.db`, never sentences or audio; the user sees, deletes and
+  exports it in Settings → Vocabulary.
 - Don't add a GPU requirement; CPU must keep working.
 - The Live Composer document model (`src/composer/reconcile.ts`) has unit
   tests (`bun run test:composer`) and browser tests

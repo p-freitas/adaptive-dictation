@@ -10,6 +10,7 @@ import {
   emptyDoc,
   locateEdit,
   mapSelection,
+  marks,
   type Doc,
 } from "./reconcile";
 import {
@@ -472,6 +473,25 @@ test("corrections expose original vs corrected for learning", () => {
       ["Open Bote", "OpenBot", "replace", true],
     ],
   );
+});
+
+test("learned terms are marked in recognized text only", () => {
+  let s = live(start(), "uso o Claude Code e o claude code, não o Claudette");
+  const terms = ["Claude", "Claude Code"];
+  const shown = (st: ComposerState) =>
+    marks(st.doc, terms).map((m) => [
+      draftOf(st).slice(m.start, m.end),
+      terms[m.index],
+    ]);
+  // The longer term wins; any case; whole words only.
+  assert.deepEqual(shown(s), [
+    ["Claude Code", "Claude Code"],
+    ["claude code", "Claude Code"],
+  ]);
+  // Text the user changed is theirs: no mark, even if it spells the term.
+  s = userReplace(s, "claude code", "Claude Code");
+  assert.deepEqual(shown(s), [["Claude Code", "Claude Code"]]);
+  assert.deepEqual(marks(s.doc, []), []);
 });
 
 console.log(`composer: ${passed} tests passed`);

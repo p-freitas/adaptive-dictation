@@ -146,17 +146,33 @@ the final text: `kind` (replace/insert/delete), `original` (what recognition
 showed when the user edited, kept in `Override.origin` even if recognition
 later agreed), `corrected`, recognized context before/after, and a
 `likelyRecognitionFix` heuristic (small word-level replacement) to separate
-recognition fixes from rewrites. On insert they are sent to Rust and kept in
-memory only (`ComposerManager::corrections`, capped at 500) with session id,
-model and language. Nothing is persisted.
+recognition fixes from rewrites. After a successful insert they are sent to
+Rust, where `learning::remember` (`src-tauri/src/learning/`) classifies each
+one (`classify.rs`, `fix_of`), counts recognition fixes per session and
+records changes back as negative evidence in `learning.db` (`store.rs`).
+Only the fixed phrases, counts, model and language are stored, never the
+context.
+
+### Learning (phase 3)
+
+`learning::applied()` is a shared snapshot of what learning changes,
+rebuilt by `learning::publish` after every change to `learning.db` or the
+`learn_from_corrections` setting (empty when it is off). The transcription
+reads it in three places of `managers/transcription.rs`: the run's
+vocabulary (hints, after the user's custom words), `post_process_transcription_text`
+(phrase replacements, then fuzzy correction with active words added to the
+custom words) and `emit_stream_text` (replacements in previews). The
+composer gets the applied items in `ComposerSnapshot::learned`, marks them
+with `reconcile.marks` on a backdrop behind the textarea, and asks
+`learning_check` whether an edit will teach a word. Settings use
+`learning_items`, `learning_delete`, `learning_delete_all`,
+`learning_export` and `learning_import`.
 
 ## Extension points for later phases
 
-- Phase 3 (learning): consume `ComposerManager::corrections()`; candidate
-  vocabulary can feed Handy's existing custom words (`settings.custom_words`,
-  applied in `TranscriptionManager::complete`) or model prompts. The design
-  (implicit learning from edits, hint and active levels, dotted underline in
-  the composer) is in [ROADMAP.md](ROADMAP.md#phase-3-learning-from-corrections).
+- Learning (phase 3) is described above; its design and the choices made
+  while implementing it are in
+  [ROADMAP.md](ROADMAP.md#phase-3-learning-from-corrections).
 - Phase 4 (adaptive engine): the decode choice is in one place
   (`transcription/policy.rs`); preview cadence and the open-chunk bound are
   constants in `transcription/chunked.rs` (`PREVIEW_STEP`, `PREVIEW_MIN`) and

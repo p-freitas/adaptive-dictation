@@ -15,6 +15,7 @@ mod helpers;
 mod input;
 mod language_detection;
 mod languages;
+mod learning;
 mod llm_client;
 mod managers;
 mod memory;
@@ -229,6 +230,17 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(tray::TrayState::new());
     app_handle.manage(TranscriptionJobManager::new(app_handle));
     app_handle.manage(Arc::new(composer::ComposerManager::default()));
+    // Without its database the app still works; it just doesn't learn.
+    match crate::portable::app_data_dir(app_handle)
+        .map_err(anyhow::Error::from)
+        .and_then(|dir| learning::store::LearningStore::open(&dir.join("learning.db")))
+    {
+        Ok(store) => {
+            app_handle.manage(Arc::new(store));
+        }
+        Err(e) => log::error!("Learning disabled: can't open learning.db: {e}"),
+    }
+    learning::publish(app_handle);
 
     // Note: Shortcuts are NOT initialized here.
     // The frontend is responsible for calling the `initialize_shortcuts` command
@@ -738,6 +750,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_mute_while_recording_setting,
             shortcut::change_append_trailing_space_setting,
             shortcut::change_composer_show_controls_setting,
+            shortcut::change_learn_from_corrections_setting,
             shortcut::change_lazy_stream_close_setting,
             shortcut::change_vad_enabled_setting,
             shortcut::change_long_form_chunking_setting,
@@ -829,6 +842,12 @@ pub fn run(cli_args: CliArgs) {
             composer::composer_pause,
             composer::composer_cancel,
             composer::composer_insert,
+            learning::learning_check,
+            learning::learning_items,
+            learning::learning_delete,
+            learning::learning_delete_all,
+            learning::learning_export,
+            learning::learning_import,
         ])
         .events(collect_events![
             managers::history::HistoryUpdatePayload,

@@ -505,6 +505,10 @@ pub struct AppSettings {
     /// default; the shortcut, Esc and Ctrl+Enter cover everything.
     #[serde(default)]
     pub composer_show_controls: bool,
+    /// Learn the words the user corrects in the Live Composer and apply them
+    /// (see `learning`). Off: nothing is recorded, applied or marked.
+    #[serde(default = "default_true")]
+    pub learn_from_corrections: bool,
     /// Live Composer: where the user dragged the window (physical pixels), so
     /// it reopens there after a restart too. None: bottom center.
     #[serde(default)]
@@ -730,6 +734,10 @@ fn default_app_language() -> String {
 }
 
 fn default_show_tray_icon() -> bool {
+    true
+}
+
+fn default_true() -> bool {
     true
 }
 
@@ -1080,6 +1088,7 @@ pub fn get_default_settings() -> AppSettings {
         mute_while_recording: false,
         append_trailing_space: false,
         composer_show_controls: false,
+        learn_from_corrections: true,
         composer_position: None,
         app_language: default_app_language(),
         theme: default_theme(),

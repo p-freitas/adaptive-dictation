@@ -156,20 +156,55 @@ body,
 }
 
 /* Three lines of text; more scrolls, and the caret at the end follows speech. */
-.composer-editor {
+.composer-field {
+  position: relative;
+  display: flex;
   flex: 1;
   min-height: 0;
-  resize: none;
+}
+
+/* The editor and its backdrop must lay text out identically, line for line. */
+.composer-editor,
+.composer-backdrop {
   box-sizing: border-box;
   width: 100%;
+  margin: 0;
   padding: 2px 0;
   border: none;
-  background: transparent;
-  color: var(--c-text);
   font: inherit;
   font-size: 14px;
   line-height: 20px;
+  letter-spacing: normal;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  scrollbar-gutter: stable;
+}
+
+.composer-editor {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  resize: none;
+  overflow-y: auto;
+  background: transparent;
+  color: var(--c-text);
   outline: none;
+}
+
+/* Behind the editor: transparent text, only the learned words' underline. */
+.composer-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: transparent;
+  pointer-events: none;
+}
+
+.composer-learned {
+  text-decoration: underline dotted var(--c-accent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
 }
 
 .composer-editor::placeholder {

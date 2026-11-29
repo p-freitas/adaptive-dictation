@@ -4,7 +4,7 @@
 | ----- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
 | 1     | Foundation and independence: own name, identifier, data dirs, icons, no Handy updater/signing/branding; Handy's features kept | Done (see [UPSTREAM.md](UPSTREAM.md)) |
 | 2     | Live Composer: editable real-time transcription, edits never overwritten, insert into the original app                        | Done; released as 0.1.0               |
-| 3     | Automatic, adaptive vocabulary learned from the user's corrections                                                            | Not started; plan below               |
+| 3     | Automatic, adaptive vocabulary learned from the user's corrections                                                            | Implemented; awaiting manual test     |
 | 4     | Execution engine adapted to the hardware (detect CPU/GPU/RAM/VRAM, benchmarks, model recommendation, idle unloading)          | Not started; plan below               |
 | 5     | Optimization, cross-platform tests, benchmarks, public release                                                                | Not started; plan below               |
 
@@ -45,10 +45,8 @@ is the approval). Learned data stays on the machine.
   (`kind` replace/insert/delete, `original` as recognized, `corrected`, 40
   characters of recognized context before and after, and
   `likelyRecognitionFix`, a first heuristic: a word-level replacement of up
-  to 3 words). `composer_insert` sends them to Rust, where
-  `remember_corrections` (`src-tauri/src/composer.rs`) keeps them as
-  `CorrectionEvent`s (plus session, model, language) in a bounded in-memory
-  queue (`ComposerManager::corrections`). Nothing reads them yet.
+  to 3 words). After a successful insert, `composer_insert` sends them to
+  `learning::remember` (`src-tauri/src/learning/mod.rs`).
 - Handy's **custom words** (`settings.custom_words`, UI in
   `src/components/settings/CustomWords.tsx`) are where a term already
   influences recognition:
@@ -169,6 +167,45 @@ color**. The text keeps its normal color, so reading is unchanged.
   implicit learning); storage is local either way. Off: nothing is recorded
   and nothing learned is applied or marked.
 - No other new UI: the notices live in the composer's existing status line.
+
+### As implemented (branch `phase-3-learning`)
+
+All six milestones are in; the manual test (milestone 6, TESTING.md) is the
+owner's. Where the code settled what the design left open:
+
+- `learning/classify.rs`: `is_recognition_fix` (Soundex and edit distance
+  as in `apply_custom_words`, a looser limit when the corrected text looks
+  like a term, same letters only for joined words or a term's casing).
+- `learning/store.rs`: `learning.db`, `earned` holds every threshold
+  (hint after 1 session, active after 2; once changed back, each step needs
+  one more session), `record_fix`, `record_negative`, delete, import.
+- `learning/mod.rs`:
+  - `fix_of` widens a fixed word over the capitalized words that follow it:
+    double-clicking "Cloud" in "Cloud Code" and typing "Claude" learns
+    "cloud code" → "Claude Code", since the composer reports only the
+    changed words.
+  - Negative evidence: an edit inside an applied item's corrected form that
+    turns it into the original (whole or partial), or a learned multi-word
+    phrase left as recognized in the inserted text. A single word left as
+    recognized says nothing ("cloud" is usually right).
+  - `applied()` is the snapshot the transcription reads: hints as
+    vocabulary (merged after the user's custom words in `run_options`),
+    active items as fuzzy-correction words (merged the same way) and, for
+    multi-word originals only, phrase replacements, applied to the final
+    text of both modes and to every preview (`emit_stream_text`).
+    `publish` refreshes it after any change and when the setting changes.
+- Composer: `marks` in `reconcile.ts` finds learned terms in recognized
+  text; `Composer.tsx` draws them on a backdrop behind the textarea, says
+  "Learns on insert: …" 0.4 s after an edit Rust (`learning_check`) calls a
+  fix, and "Learned · was …" with the caret on a learned phrase.
+- Settings → Vocabulary (its own sidebar section, `VocabularySettings.tsx`):
+  Custom Words, moved from Advanced, and under Learning "Learn From My
+  Corrections" and "Learned Words" (`LearnedVocabulary.tsx`): list with level, delete one,
+  delete everything (asks first), export and import JSON (import skips
+  anything that isn't a fix, replaces existing pairs, reads at most 5 MB).
+- Shortcuts, each marked in the code: widening goes forward only; a phrase
+  split between a preview's committed and tentative text is replaced only
+  in the final text.
 
 ### Milestones
 

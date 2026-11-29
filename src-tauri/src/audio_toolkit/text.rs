@@ -15,7 +15,7 @@ fn build_ngram(words: &[&str]) -> String {
         .concat()
 }
 
-fn build_match_key(word: &str) -> String {
+pub fn build_match_key(word: &str) -> String {
     word.chars()
         .filter(|c| c.is_alphanumeric())
         .flat_map(|c| c.to_lowercase())

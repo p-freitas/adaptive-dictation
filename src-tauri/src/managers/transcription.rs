@@ -1422,7 +1422,10 @@ fn run_setup(info: &LoadedInfo, settings: &AppSettings, language: LanguageDecisi
         task: run_plan.task,
         language: run_plan.language,
         target_language: run_plan.target_language,
-        vocabulary: vocabulary_for_model(info.supports_vocabulary, &settings.custom_words),
+        vocabulary: vocabulary_for_model(
+            info.supports_vocabulary,
+            &crate::learning::with_words(&settings.custom_words, &crate::learning::applied().hints),
+        ),
         ..Default::default()
     };
 
@@ -1475,10 +1478,14 @@ fn agreed_language(transcripts: &[Transcript]) -> Option<String> {
 }
 
 fn emit_stream_text(app_handle: &AppHandle, stream: u64, committed: &str, tentative: &str) {
+    // Learned phrases show while speaking, as in the final text.
+    // shortcut: a phrase split between committed and tentative isn't replaced
+    // until the final text; join them if that shows in practice.
+    let learned = crate::learning::applied();
     let _ = StreamTextEvent {
         stream,
-        committed: committed.to_string(),
-        tentative: tentative.to_string(),
+        committed: learned.replace(committed),
+        tentative: learned.replace(tentative),
     }
     .emit(app_handle);
 }
@@ -1766,12 +1773,13 @@ fn post_process_transcription_text(
             None => raw,
         };
 
-        let corrected = if !settings.custom_words.is_empty() && !custom_words_already_prompted {
-            apply_custom_words(
-                &raw,
-                &settings.custom_words,
-                settings.word_correction_threshold,
-            )
+        // What the user taught by correcting: phrases first, then their words
+        // (with the user's own) for the fuzzy correction.
+        let learned = crate::learning::applied();
+        let raw = learned.replace(&raw);
+        let words = crate::learning::with_words(&settings.custom_words, &learned.active);
+        let corrected = if !words.is_empty() && !custom_words_already_prompted {
+            apply_custom_words(&raw, &words, settings.word_correction_threshold)
         } else {
             raw
         };

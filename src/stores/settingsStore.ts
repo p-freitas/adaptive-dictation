@@ -172,6 +172,8 @@ const settingUpdaters: {
     commands.changeAppendTrailingSpaceSetting(value as boolean),
   composer_show_controls: (value) =>
     commands.changeComposerShowControlsSetting(value as boolean),
+  learn_from_corrections: (value) =>
+    commands.changeLearnFromCorrectionsSetting(value as boolean),
   log_level: (value) => commands.setLogLevel(value as any),
   app_language: (value) => commands.changeAppLanguageSetting(value as string),
   theme: (value) => commands.changeThemeSetting(value as string),

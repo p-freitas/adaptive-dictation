@@ -15,6 +15,7 @@
   "sidebar": {
     "general": "Загальні",
     "models": "Моделі",
+    "vocabulary": "Vocabulary",
     "advanced": "Розширені",
     "postProcessing": "Постобробка",
     "history": "Історія",
@@ -473,6 +474,12 @@
         "description": "Налаштуйте гучність звукових сповіщень"
       }
     },
+    "vocabulary": {
+      "groups": {
+        "custom": "Your Words",
+        "learning": "Learning"
+      }
+    },
     "advanced": {
       "groups": {
         "app": "Додаток",
@@ -597,6 +604,29 @@
         "add": "Додати",
         "remove": "Видалити {{word}}",
         "duplicate": "\"{{word}}\" вже існує"
+      },
+      "learning": {
+        "toggle": {
+          "label": "Learn From My Corrections",
+          "description": "When you fix a misrecognized word in the Live Composer and insert the text, the app learns it: first as a hint to the model, then, after fixes in two sessions, it corrects the word by itself. Everything stays on this computer."
+        },
+        "title": "Learned Words",
+        "description": "Words learned from your corrections. Delete any that shouldn't be there; changing a learned word back in the Live Composer also un-learns it.",
+        "import": "Import",
+        "export": "Export",
+        "deleteAll": "Delete Everything",
+        "deleteAllConfirm": "Delete everything learned from your corrections? This can't be undone.",
+        "empty": "Nothing learned yet. Fix a misrecognized word in the Live Composer and insert the text.",
+        "was": "was “{{original}}”",
+        "sessions_one": "Fixed in {{count}} session",
+        "sessions_other": "Fixed in {{count}} sessions",
+        "delete": "Delete {{term}}",
+        "failed": "Couldn't update the learned words.",
+        "level": {
+          "hint": "Hint",
+          "active": "Active",
+          "removed": "Not applied"
+        }
       },
       "voiceActivityDetection": {
         "title": "Виявлення голосової активності",
@@ -1048,6 +1078,9 @@
       "paste_blocked": "That window runs as administrator and doesn't accept input. Copy the text instead.",
       "paste_failed": "Couldn't insert the text. Copy it instead.",
       "empty": "There is no text to insert."
-    }
+    },
+    "learnsOnInsert": "Learns on insert: {{term}}",
+    "learned": "Learned",
+    "learnedWas": "Learned · was “{{original}}”"
   }
 }

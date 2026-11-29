@@ -391,6 +391,14 @@ async changeComposerShowControlsSetting(enabled: boolean) : Promise<Result<null,
     else return { status: "error", error: e  as any };
 }
 },
+async changeLearnFromCorrectionsSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_learn_from_corrections_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeLazyStreamCloseSetting(enabled: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_lazy_stream_close_setting", { enabled }) };
@@ -1101,6 +1109,62 @@ async composerInsert(text: string, corrections: CorrectionRecord[]) : Promise<Re
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * What the composer may announce as "Learns on insert" for this edit: the
+ * corrected term of a recognition fix that doesn't change a learned word back.
+ */
+async learningCheck(record: CorrectionRecord) : Promise<string | null> {
+    return await TAURI_INVOKE("learning_check", { record });
+},
+/**
+ * Everything learned, applied or not, most recent first.
+ */
+async learningItems() : Promise<Result<LearnedItem[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("learning_items") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async learningDelete(id: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("learning_delete", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async learningDeleteAll() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("learning_delete_all") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Writes everything learned to `path` as JSON.
+ */
+async learningExport(path: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("learning_export", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Adds the items of a file written by `learning_export`. Returns how many.
+ */
+async learningImport(path: string) : Promise<Result<number, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("learning_import", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -1184,6 +1248,11 @@ spoken_languages?: string[]; overlay_position?: OverlayPosition; debug_mode?: bo
  * default; the shortcut, Esc and Ctrl+Enter cover everything.
  */
 composer_show_controls?: boolean; 
+/**
+ * Learn the words the user corrects in the Live Composer and apply them
+ * (see `learning`). Off: nothing is recorded, applied or marked.
+ */
+learn_from_corrections?: boolean; 
 /**
  * Live Composer: where the user dragged the window (physical pixels), so
  * it reopens there after a restart too. None: bottom center.
@@ -1304,10 +1373,14 @@ target: string | null; language: string; model: string | null; preview: LivePrev
 /**
  * Show the pause/stop/cancel/copy/insert buttons.
  */
-show_controls: boolean }
+show_controls: boolean; 
+/**
+ * What learning applies, for the editor's marks. Empty when it is off.
+ */
+learned: LearnedItem[] }
 /**
  * One manual change to recognized text, as the composer window reports it.
- * Kept in memory only, as raw material for the learning phase.
+ * `learning::remember` keeps only the fixed phrases, never the context.
  */
 export type CorrectionRecord = { kind: string; original: string; corrected: string; before: string; after: string; likelyRecognitionFix: boolean }
 export type CustomSounds = { start: boolean; stop: boolean }
@@ -1405,6 +1478,30 @@ export type LanguageStatus =
  * Auto can't work here; `language` is used instead.
  */
 { kind: "auto_unavailable"; language: string; reason: AutoUnavailableReason }
+/**
+ * One learned item, as listed in Settings and exported to JSON.
+ */
+export type LearnedItem = { 
+/**
+ * Ignored on import.
+ */
+id: number; original: string; corrected: string; times: number; sessions: number; streak: number; negatives: number; level: Level; model: string; language: string; first_seen: number; last_seen: number }
+/**
+ * How far a learned item may change recognition.
+ */
+export type Level = 
+/**
+ * Kept as evidence only; not applied.
+ */
+"removed" | 
+/**
+ * Given to the model as vocabulary.
+ */
+"hint" | 
+/**
+ * May also change the recognized text.
+ */
+"active"
 /**
  * How the selected model shows text while recording.
  */

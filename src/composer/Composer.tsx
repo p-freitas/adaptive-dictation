@@ -1,8 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
-import { commands, events, type ComposerSnapshot } from "@/bindings";
-import { corrections } from "./reconcile";
+import {
+  commands,
+  events,
+  type ComposerSnapshot,
+  type LearnedItem,
+} from "@/bindings";
+import { corrections, marks } from "./reconcile";
 import {
   beginSegment,
   caretAfterChange,
@@ -48,6 +60,8 @@ type Phase =
 export default function Composer() {
   const { t } = useTranslation();
   const editor = useRef<HTMLTextAreaElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
+  const learnTimer = useRef<number | undefined>(undefined);
   const model = useRef<ComposerState>(initialState());
   const session = useRef(0);
   const phaseRef = useRef<Phase>("idle");
@@ -63,6 +77,10 @@ export default function Composer() {
   const [level, setLevel] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // "Learns on insert: …" after a recognition fix; "Learned …" with the caret
+  // on a learned word.
+  const [learnNote, setLearnNote] = useState<string | null>(null);
+  const [caretNote, setCaretNote] = useState<string | null>(null);
 
   /** Rust reports error codes; unknown ones show as they are. */
   const errorText = (code: string) =>
@@ -115,6 +133,9 @@ export default function Composer() {
     setDraft("");
     setError(null);
     setNotice(null);
+    setLearnNote(null);
+    setCaretNote(null);
+    window.clearTimeout(learnTimer.current);
     setLevel(0);
   }, []);
 
@@ -324,10 +345,59 @@ export default function Composer() {
     // after a manual line break), and then the editor is resynced.
     if (draftOf(next) !== ta.value) render(next);
     else setDraft(ta.value);
+    checkLearning();
+    updateCaretNote();
   };
+
+  const learned: LearnedItem[] = info?.learned ?? [];
+  const terms = learned.map((item) => item.corrected);
+
+  /** Shortly after an edit: does it teach a word? Rust decides. */
+  const checkLearning = () => {
+    window.clearTimeout(learnTimer.current);
+    const at = session.current;
+    learnTimer.current = window.setTimeout(async () => {
+      const records = corrections(model.current.doc)
+        .filter((r) => r.kind === "replace")
+        .slice(-5);
+      const learnt = await Promise.all(
+        records.map((r) => commands.learningCheck(r)),
+      );
+      if (session.current !== at) return;
+      const term = learnt.filter(Boolean).pop();
+      setLearnNote(term ? t("composer.learnsOnInsert", { term }) : null);
+    }, 400);
+  };
+
+  /** The caret on a learned word says so, and what recognition heard. */
+  const updateCaretNote = () => {
+    const ta = editor.current;
+    if (!ta || !terms.length || ta.selectionStart !== ta.selectionEnd)
+      return setCaretNote(null);
+    const at = ta.selectionStart;
+    const mark = marks(model.current.doc, terms).find(
+      (m) => m.start <= at && at <= m.end,
+    );
+    const item = mark && learned[mark.index];
+    setCaretNote(
+      !item
+        ? null
+        : item.level === "active" && item.original.includes(" ")
+          ? t("composer.learnedWas", { original: item.original })
+          : t("composer.learned"),
+    );
+  };
+
+  // The backdrop draws the marks under the text; it scrolls with the editor.
+  const syncBackdrop = () => {
+    if (backdrop.current && editor.current)
+      backdrop.current.scrollTop = editor.current.scrollTop;
+  };
+  useLayoutEffect(syncBackdrop);
 
   /** A click or arrow key moved the caret: new speech goes there. */
   const followCaret = () => {
+    updateCaretNote();
     const ta = editor.current;
     if (!ta || composing.current || ta.selectionStart !== ta.selectionEnd)
       return;
@@ -400,9 +470,28 @@ export default function Composer() {
   const message =
     error ??
     notice ??
+    caretNote ??
+    learnNote ??
     (info?.target === null && (phase === "paused" || phase === "review")
       ? t("composer.noTarget")
       : null);
+
+  // The draft with learned words wrapped for the dotted underline. A trailing
+  // space keeps the empty last line a final line break makes in a textarea.
+  const backdropText: ReactNode[] = [];
+  if (terms.length) {
+    let at = 0;
+    for (const m of marks(model.current.doc, terms)) {
+      backdropText.push(
+        draft.slice(at, m.start),
+        <span key={m.start} className="composer-learned">
+          {draft.slice(m.start, m.end)}
+        </span>,
+      );
+      at = m.end;
+    }
+    backdropText.push(draft.slice(at) + " ");
+  }
 
   return (
     <div className="composer">
@@ -451,22 +540,30 @@ export default function Composer() {
         </button>
       </header>
 
-      <textarea
-        ref={editor}
-        className="composer-editor"
-        spellCheck
-        autoFocus
-        placeholder={t("composer.placeholder")}
-        onInput={onInput}
-        onKeyDown={onKeyDown}
-        onKeyUp={(e) => NAV_KEYS.has(e.key) && followCaret()}
-        onMouseUp={followCaret}
-        onBeforeInput={onBeforeInput}
-        onCompositionStart={() => (composing.current = true)}
-        onCompositionEnd={onCompositionEnd}
-        readOnly={phase === "inserting"}
-        aria-label={t("composer.editorLabel")}
-      />
+      <div className="composer-field">
+        {terms.length > 0 && (
+          <div ref={backdrop} className="composer-backdrop" aria-hidden>
+            {backdropText}
+          </div>
+        )}
+        <textarea
+          ref={editor}
+          onScroll={syncBackdrop}
+          className="composer-editor"
+          spellCheck
+          autoFocus
+          placeholder={t("composer.placeholder")}
+          onInput={onInput}
+          onKeyDown={onKeyDown}
+          onKeyUp={(e) => NAV_KEYS.has(e.key) && followCaret()}
+          onMouseUp={followCaret}
+          onBeforeInput={onBeforeInput}
+          onCompositionStart={() => (composing.current = true)}
+          onCompositionEnd={onCompositionEnd}
+          readOnly={phase === "inserting"}
+          aria-label={t("composer.editorLabel")}
+        />
+      </div>
 
       {showControls && (
         <footer className="composer-actions">

@@ -10,7 +10,6 @@
 //! history as Quick Dictation) with live preview forced on, see
 //! [`crate::actions::begin_recording`].
 
-use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -21,6 +20,7 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder}
 use tauri_specta::Event;
 
 use crate::actions::{self, RecordingUi};
+use crate::learning::{self, store::LearnedItem};
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::history::HistoryManager;
 use crate::managers::model::ModelManager;
@@ -34,9 +34,6 @@ pub const BINDING_ID: &str = "live_composer";
 /// Set while a composer segment records, so microphone levels also reach the
 /// composer window (they normally go to the overlay only).
 pub static LEVELS_TO_COMPOSER: AtomicBool = AtomicBool::new(false);
-
-/// Corrections kept in memory for the future learning phase. Never persisted.
-const CORRECTION_LOG_LIMIT: usize = 500;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
@@ -89,10 +86,12 @@ pub struct ComposerSnapshot {
     pub preview: LivePreview,
     /// Show the pause/stop/cancel/copy/insert buttons.
     pub show_controls: bool,
+    /// What learning applies, for the editor's marks. Empty when it is off.
+    pub learned: Vec<LearnedItem>,
 }
 
 /// One manual change to recognized text, as the composer window reports it.
-/// Kept in memory only, as raw material for the learning phase.
+/// `learning::remember` keeps only the fixed phrases, never the context.
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct CorrectionRecord {
@@ -102,17 +101,6 @@ pub struct CorrectionRecord {
     pub before: String,
     pub after: String,
     pub likely_recognition_fix: bool,
-}
-
-/// A correction with the session facts learning will need.
-#[derive(Clone, Debug)]
-#[allow(dead_code)] // read by the learning phase
-pub struct CorrectionEvent {
-    pub session: u64,
-    pub model: String,
-    pub language: String,
-    pub at: chrono::DateTime<chrono::Utc>,
-    pub record: CorrectionRecord,
 }
 
 #[derive(Clone, Copy)]
@@ -136,7 +124,6 @@ struct State {
 pub struct ComposerManager {
     state: Mutex<State>,
     next_session: AtomicU64,
-    corrections: Mutex<VecDeque<CorrectionEvent>>,
 }
 
 impl ComposerManager {
@@ -147,16 +134,6 @@ impl ComposerManager {
     /// Whether a composer segment is recording (the microphone is the composer's).
     pub fn is_recording(&self) -> bool {
         self.lock().segment.is_some()
-    }
-
-    #[allow(dead_code)] // read by the learning phase
-    pub fn corrections(&self) -> Vec<CorrectionEvent> {
-        self.corrections
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .iter()
-            .cloned()
-            .collect()
     }
 }
 
@@ -508,29 +485,6 @@ fn end_session(app: &AppHandle) {
     hide(app);
 }
 
-fn remember_corrections(app: &AppHandle, session: u64, records: Vec<CorrectionRecord>) {
-    if records.is_empty() {
-        return;
-    }
-    let settings = get_settings(app);
-    let cm = manager(app);
-    let mut log = cm.corrections.lock().unwrap_or_else(|e| e.into_inner());
-    let at = chrono::Utc::now();
-    for record in records {
-        log.push_back(CorrectionEvent {
-            session,
-            model: settings.selected_model.clone(),
-            language: settings.selected_language.clone(),
-            at,
-            record,
-        });
-    }
-    while log.len() > CORRECTION_LOG_LIMIT {
-        log.pop_front();
-    }
-    debug!("Composer kept {} corrections in memory", log.len());
-}
-
 /* ---------- commands ----------------------------------------------------- */
 
 #[tauri::command]
@@ -556,6 +510,7 @@ pub fn composer_snapshot(app: AppHandle) -> ComposerSnapshot {
         model: model.map(|m| m.name),
         preview,
         show_controls: settings.composer_show_controls,
+        learned: learning::applied().items.clone(),
     }
 }
 
@@ -606,9 +561,8 @@ pub async fn composer_insert(
     if text.trim().is_empty() {
         return Err("empty".into());
     }
-    remember_corrections(&app, session, corrections);
-
     hide(&app);
+    let inserted = text.clone();
     let app_for_paste = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         match target {
@@ -637,6 +591,9 @@ pub async fn composer_insert(
                 state.target = None;
                 state.target_title = None;
             }
+            drop(state);
+            // Only once inserted: a failed insert comes back and may be retried.
+            learning::remember(&app, &corrections, &inserted);
             Ok(())
         }
         Err(code) => {

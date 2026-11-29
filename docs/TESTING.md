@@ -6,7 +6,7 @@ Run from the repository root (Windows notes: [BUILD.md](../BUILD.md)).
 
 | Command                                                                                           | What it covers                                                                                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cd src-tauri; cargo test --lib`                                                                  | Rust unit tests: Handy's suite plus the new decode-policy, chunker and paste-safety tests.                                                                                                                                         |
+| `cd src-tauri; cargo test --lib`                                                                  | Rust unit tests: Handy's suite plus the new decode-policy, chunker, paste-safety and learning (`learning::`) tests.                                                                                                                |
 | `bun run test:composer`                                                                           | Live Composer document model with simulated recognition events (`src/composer/reconcile.test.ts`).                                                                                                                                 |
 | `bunx playwright test`                                                                            | Browser tests; `tests/composer.spec.ts` runs the real composer window against a fake Tauri IPC. Needs `bunx playwright install chromium` once. If the dev server is slow to start, run `bunx vite dev` first and leave it running. |
 | `bun run test:keyboard`                                                                           | Handy's keyboard helper checks.                                                                                                                                                                                                    |
@@ -105,6 +105,41 @@ v3 Turbo, Parakeet TDT 0.6B v3, or Nemotron Streaming 3.5).
 10. Coexistence: while the composer records, `Ctrl+Space` does nothing; with
     the composer closed, Quick Dictation works as before.
 11. A long session (10+ minutes with pauses): the editor stays responsive.
+
+### Learning from corrections (phase 3)
+
+Settings → Vocabulary has the user's Custom Words and, under Learning, "Learn
+From My Corrections" (on) and "Learned Words". To see what reaches the model, turn on debug logging
+(`Ctrl+Shift+D`) and look for `transcribe-cpp run: … vocabulary_terms=N`
+and the `Learning:` lines in the log.
+
+1. With a Whisper model (it takes vocabulary), open the Live Composer and
+   say "quero usar o Claude Code". If it shows "Cloud Code", double-click
+   "Cloud", type "Claude": the status line says "Learns on insert: Claude
+   Code". Insert. "Learned Words" lists "Claude Code, was “cloud code”",
+   level Hint.
+2. Open the composer again and say the same: the model should now write
+   "Claude Code" (the hint), with a dotted underline in the accent color.
+   Put the caret in it: the status line says "Learned".
+3. If it was still wrong, fix it again and insert: the item becomes Active.
+   Then the text is corrected by itself, in the composer while you speak
+   and in Quick Dictation (`Ctrl+Space`) too. The caret on it says
+   "Learned · was “cloud code”".
+4. Switch to a model with `vocabulary_terms=0` in the log (no vocabulary
+   support): an Active word is still corrected (fuzzy correction and the
+   phrase replacement).
+5. Un-learning: in the composer, change an underlined "Claude Code" back to
+   "cloud code" and insert. The item drops a level (Active → Hint → Not
+   applied); it needs fixes in two new sessions to come back.
+6. Rewrites are not learned: replace "eu acho que" with "na minha opinião"
+   and insert: no "Learns on insert", nothing new in the list.
+7. Closing with `Esc` or × learns nothing.
+8. Export, Delete Everything (it asks first), Import the exported file: the
+   list comes back. Delete one item with its ×.
+9. Turn the setting off: no underline, no "Learns on insert", no
+   correction; inserting learns nothing. Turn it back on: it applies again.
+10. Light and dark theme: the underline is visible in both and stays under
+    its word when the text wraps or scrolls.
 
 **What to measure (when convenient)**: Task Manager → the
 `adaptive-dictation` processes (app + transcription worker): RAM at idle and

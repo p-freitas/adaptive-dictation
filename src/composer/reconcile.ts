@@ -707,6 +707,49 @@ export function corrections(doc: Doc): CorrectionRecord[] {
   });
 }
 
+/* ---------- learned terms ------------------------------------------------- */
+
+/** A learned term in recognized text: a draft range and the term's index. */
+export interface Mark {
+  start: number;
+  end: number;
+  index: number;
+}
+
+const notWord = "[\\p{L}\\p{M}\\p{N}_'’]";
+
+/**
+ * Where `terms` show in recognized text, as whole words in any case. Text the
+ * user wrote (an override) is never marked. Sorted, never overlapping; the
+ * longer term wins.
+ */
+export function marks(doc: Doc, terms: string[]): Mark[] {
+  const { text, segments } = layout(doc);
+  const found: Mark[] = [];
+  terms.forEach((term, index) => {
+    const words = term.trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return;
+    const pattern = words
+      .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("\\s+");
+    const re = new RegExp(`(?<!${notWord})${pattern}(?!${notWord})`, "giu");
+    for (const seg of segments) {
+      if (seg.override !== undefined) continue;
+      for (const m of text.slice(seg.d0, seg.d1).matchAll(re)) {
+        const start = seg.d0 + m.index;
+        found.push({ start, end: start + m[0].length, index });
+      }
+    }
+  });
+  found.sort((a, b) => a.start - b.start || b.end - a.end);
+  let end = -1;
+  return found.filter((m) => {
+    if (m.start < end) return false;
+    end = m.end;
+    return true;
+  });
+}
+
 /* ---------- editor history -------------------------------------------------- */
 
 /**
