@@ -4,21 +4,26 @@ This file provides guidance to AI coding assistants working with code in this re
 
 ## This project
 
-**Adaptive Dictation** (working name) is an independent app built on Handy.
-Most of this file is Handy's own guidance and still applies; where it says
-"Handy", read "this app". Project-specific rules:
+**Adaptive Dictation** (working name) is an independent app that started
+from Handy by CJ Pais and contributors (MIT; credits in the About page, the
+README and [docs/ORIGINS.md](docs/ORIGINS.md)). Much of this file came from
+Handy's guidance and still applies; where it says "Handy", read "this app".
+Project-specific rules:
 
 - Product scope: local dictation that learns from the user. No meeting
   recording, note-taking, chatbot or other features outside dictation.
 - Read first: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (Live Composer,
-  extension points), [docs/UPSTREAM.md](docs/UPSTREAM.md) (provenance, sync,
-  renaming), [docs/ROADMAP.md](docs/ROADMAP.md) (detailed plans for phases
+  extension points), [docs/ORIGINS.md](docs/ORIGINS.md) (provenance,
+  credits, renaming), [docs/ROADMAP.md](docs/ROADMAP.md) (detailed plans for phases
   3 to 5), [docs/TESTING.md](docs/TESTING.md). If `docs/PROJECT_BRIEF.md`
   exists, read it too: the owner's original brief in Portuguese. It is
   git-ignored on purpose; never commit or push it.
-- Keep upstream file and identifier names when renaming isn't user-visible
-  (e.g. `Handy*.tsx` icon components, `HANDY_*` env vars), so merging
-  `upstream/main` stays easy.
+- The project follows its own path, apart from Handy: no Handy git remotes,
+  no merging or cherry-picking from Handy, and no dependency that follows a
+  Handy branch (git dependencies are pinned to a commit; Handy's crates and
+  npm package to an exact version, updated only on purpose). Internal names
+  such as `Handy*.tsx` and `HANDY_*` env vars are leftovers that may be
+  renamed when touched. Keep the credits to Handy wherever they are.
 - Never point anything at Handy's distribution infrastructure. Updates come
   only from this repository's own releases (`plugins.updater` in
   `tauri.conf.json`, signed with our own key; see
@@ -35,9 +40,7 @@ Most of this file is Handy's own guidance and still applies; where it says
   (`tests/composer.spec.ts`); keep both green when touching it.
 - Rust is pinned to 1.99 (`rust-toolchain.toml`, see the reason there).
 - Repository: `github.com/p-freitas/adaptive-dictation` (public, remote
-  `origin`). Never push to the `upstream` (Handy) or `alanshurafa` remotes.
-  The GitHub workflow section at the end of this file describes Handy's
-  process for Handy's repository; it doesn't apply here. Don't commit, push
+  `origin`). Never push to Handy's repositories. Don't commit, push
   or publish releases without the owner's explicit approval.
 
 ## Development Commands
@@ -269,16 +272,10 @@ Access debug features: `Cmd+Shift+D` (macOS) or `Ctrl+Shift+D` (Windows/Linux)
 
 ## Troubleshooting
 
-See the [Troubleshooting](README.md#troubleshooting) section in README.md.
+See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md); the app links to its
+headings, so keep them stable.
 
-## GitHub workflow for AI coding assistants
+## Commits
 
-**MANDATORY. Before opening any PR, issue, or discussion in this repo: you MUST read the relevant template file and follow it strictly.** That includes sections that look "ceremonial" — checklists, AI Assistance disclosures, "Human Written Description". A generic Summary/Test-plan layout is not acceptable.
-
-- **Opening a PR:** Read [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md). Every section listed there is mandatory. If a section requires a human-written paragraph (e.g. "Human Written Description"), leave a clear TODO placeholder and ask the human contributor to fill it in — do not invent their voice.
-- **Opening an issue:** Read [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/). Blank issues are disabled; pick the right template (`bug_report.md` for bugs). Feature requests do not belong in issues — they go to [Discussions](https://github.com/cjpais/Handy/discussions) (see `.github/ISSUE_TEMPLATE/config.yml`).
-- **Proposing a feature:** Handy is under a feature freeze. New features require community support gathered in [Discussions](https://github.com/cjpais/Handy/discussions) before any PR is opened — see the PR template's "Community Feedback" section.
-- **Translations:** Follow [CONTRIBUTING_TRANSLATIONS.md](CONTRIBUTING_TRANSLATIONS.md).
-- **Full contributor workflow:** [CONTRIBUTING.md](CONTRIBUTING.md).
-
-**Commits:** Use conventional commit prefixes (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`). Focus the message on _why_, not _what_.
+Use conventional commit prefixes (`feat:`, `fix:`, `docs:`, `refactor:`,
+`chore:`). Focus the message on _why_, not _what_.

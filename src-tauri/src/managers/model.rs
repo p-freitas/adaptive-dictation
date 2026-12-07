@@ -2746,7 +2746,7 @@ mod tests {
         let mut registry = HashMap::new();
         ModelManager::seed_catalog_models(&mut registry);
         for retired in RETIRED_ONNX_MODELS {
-            let replacement = registry
+            registry
                 .values()
                 .find(|info| {
                     matches!(&info.source, ModelSource::HuggingFace { repo_id, .. }
@@ -2758,12 +2758,6 @@ mod tests {
                         retired.id, retired.replacement_repo
                     )
                 });
-            assert!(
-                !crate::catalog::mirror_fallbacks(&replacement.id).is_empty(),
-                "{}: replacement {} has no mirror fallback",
-                retired.id,
-                replacement.id
-            );
         }
     }
 

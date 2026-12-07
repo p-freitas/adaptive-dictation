@@ -1,12 +1,12 @@
 # Roadmap
 
-| Phase | Scope                                                                                                                         | Status                                |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| 1     | Foundation and independence: own name, identifier, data dirs, icons, no Handy updater/signing/branding; Handy's features kept | Done (see [UPSTREAM.md](UPSTREAM.md)) |
-| 2     | Live Composer: editable real-time transcription, edits never overwritten, insert into the original app                        | Done; released as 0.1.0               |
-| 3     | Automatic, adaptive vocabulary learned from the user's corrections                                                            | Implemented; awaiting manual test     |
-| 4     | Execution engine adapted to the hardware (detect CPU/GPU/RAM/VRAM, benchmarks, model recommendation, idle unloading)          | Not started; plan below               |
-| 5     | Optimization, cross-platform tests, benchmarks, public release                                                                | Not started; plan below               |
+| Phase | Scope                                                                                                                         | Status                              |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| 1     | Foundation and independence: own name, identifier, data dirs, icons, no Handy updater/signing/branding; Handy's features kept | Done (see [ORIGINS.md](ORIGINS.md)) |
+| 2     | Live Composer: editable real-time transcription, edits never overwritten, insert into the original app                        | Done; released as 0.1.0             |
+| 3     | Automatic, adaptive vocabulary learned from the user's corrections                                                            | Implemented; awaiting manual test   |
+| 4     | Execution engine adapted to the hardware (detect CPU/GPU/RAM/VRAM, benchmarks, model recommendation, idle unloading)          | Not started; plan below             |
+| 5     | Optimization, cross-platform tests, benchmarks, public release                                                                | Not started; plan below             |
 
 ## Before starting phase 3, 4 or 5
 
@@ -20,9 +20,9 @@
 - Keep the engineering rules of the brief: small changes on top of what
   exists, no new dependency when the code base already solves it, CPU must
   keep working, nothing leaves the machine by default.
-- Consider syncing Handy first (`git fetch upstream`, merge into a branch,
-  see [UPSTREAM.md](UPSTREAM.md)): it moves fast (transcribe-cpp, models),
-  and merging before large changes is cheaper than after.
+- Don't sync with Handy: since December 2026 the project follows its own
+  path (see [ORIGINS.md](ORIGINS.md)). A fix seen in Handy is reimplemented
+  here on purpose, never merged.
 - Every phase ends with: tests green (`cargo test --lib`,
   `bun run test:composer`, `bunx playwright test`, lint, format,
   translations), docs updated (this file, ARCHITECTURE.md, TESTING.md), and a
@@ -368,7 +368,7 @@ previews stay responsive on the slowest machine; CPU-only machines work.
 ### Public release (⚑ = owner decision)
 
 - ⚑ Final name and icon (check trademarks and domain), then the rename
-  checklist in UPSTREAM.md.
+  checklist in ORIGINS.md.
 - Make the repository public: done (December 2026). The history includes
   Handy's, which is fine under MIT with the credits kept.
 - ⚑ Code signing. Windows: SignPath Foundation (free for open source, needs a

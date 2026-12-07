@@ -1,16 +1,41 @@
-# Upstream and provenance
+# Origins and credits
 
-Adaptive Dictation (working name) is an independent project built on
+Adaptive Dictation (working name) is built on
 [Handy](https://github.com/cjpais/Handy) by CJ Pais and contributors (MIT).
-Handy's full commit history is kept in this repository.
+Recording, local transcription, shortcuts, the model catalog and most of the
+app come from Handy; learning from corrections, the Live Composer and the
+redesign were built on top. Handy's full commit history is kept in this
+repository, and its copyright stays in [LICENSE](../LICENSE).
+
+## Independence (December 2026)
+
+Since December 2026 the project follows its own path and nothing Handy
+changes reaches it on its own:
+
+- No Handy git remotes; nothing is merged or cherry-picked from Handy.
+- Dependencies from Handy are frozen: the `cjpais/tao` and `cjpais/hf-hub`
+  forks are pinned to a commit, the `handy-recorder`, `handy-keys` and
+  `transcribe-cpp` crates and the `@handy-computer/models` package to an
+  exact version. Updating them is a deliberate change here.
+- At runtime the app doesn't contact Handy's servers: models come from
+  Hugging Face (the `handy-computer/*-gguf` repositories, at the commit
+  pinned in the bundled catalog and checked by sha256, so later changes
+  there don't reach the app; no fallback to Handy's mirror), updates from this
+  repository's releases, help links point to
+  [TROUBLESHOOTING.md](TROUBLESHOOTING.md). The legacy `.bin` model entries
+  still carry their old `blob.handy.computer` URLs, but the app only shows
+  them when the file is already on disk, so it never downloads from there.
+- Default model downloads share the standard Hugging Face cache
+  (`%USERPROFILE%\.cache\huggingface`); a copy of Handy installed on the
+  same machine sees the same files (see "Coexistence" below).
 
 ## Base
 
-|                     |                                                                                                                                              |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Upstream repository | `https://github.com/cjpais/Handy` (git remote `upstream`)                                                                                    |
-| Base commit         | `e95d488805ed95268f5f0e7482b806c4d9851d51` (2026-11-27, "fix: connect directly to loopback post-processing providers (#2580)"), Handy 0.10.2 |
-| Experimental fork   | `https://github.com/alanshurafa/Handy`, branch `codex/live-transcript-editor` (git remote `alanshurafa`)                                     |
+|                   |                                                                                                                                              |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Handy repository  | `https://github.com/cjpais/Handy` (no longer a git remote)                                                                                   |
+| Base commit       | `e95d488805ed95268f5f0e7482b806c4d9851d51` (2026-11-27, "fix: connect directly to loopback post-processing providers (#2580)"), Handy 0.10.2 |
+| Experimental fork | `https://github.com/alanshurafa/Handy`, branch `codex/live-transcript-editor` (no longer a git remote)                                       |
 
 Baseline measured on the base commit before any change (Windows 10, RTX 5060 Ti,
 Vulkan SDK 1.4.363): the debug build compiled, `cargo test` gave
@@ -49,7 +74,7 @@ it is), the document model in `src/composer/reconcile.ts` (overrides anchored
 to the recognized text, token diff, cost independent of the number of edits),
 periodic previews for non-streaming models, and no `similar` dependency.
 
-## Changes to upstream files (summary)
+## Changes to Handy's files (summary)
 
 Identity (phase 1): `src-tauri/tauri.conf.json` (name, identifier
 `com.adaptivedictation.app`, version 0.1.0, no Handy signing command, the
@@ -64,7 +89,7 @@ our own `release.yml`, see [RELEASING.md](RELEASING.md);
 funding and templates removed), `sponsor-images/` removed.
 
 Live Composer (phase 2): see [ARCHITECTURE.md](ARCHITECTURE.md#live-composer).
-Touched upstream files: `actions.rs` (start sequence extracted into
+Touched Handy files: `actions.rs` (start sequence extracted into
 `begin_recording`), `managers/transcription.rs`, `transcription/live.rs`,
 `transcription/chunked.rs`, `transcription/policy.rs`,
 `audio_toolkit/chunking.rs` (`pending()`), `overlay.rs` (levels),
@@ -73,12 +98,12 @@ Touched upstream files: `actions.rs` (start sequence extracted into
 
 Kept on purpose:
 
-- Model downloads from Hugging Face (`handy-computer/*-gguf` repos) and the
-  `blob.handy.computer` mirror for legacy models: public model hosting, each
-  model with its own license (see THIRD_PARTY_NOTICES.md).
+- Model downloads from Hugging Face (`handy-computer/*-gguf` repos, pinned
+  revisions): public model hosting, each model with its own license (see
+  THIRD_PARTY_NOTICES.md).
 - Internal names that users don't see (`HANDY_*` environment variables, the
-  `handy_app_lib` crate name, `handy-keys`, the portable-mode marker text) so
-  upstream merges stay simple.
+  `handy_app_lib` crate name, `handy-keys`, the portable-mode marker text):
+  leftovers from when merging Handy mattered; rename them when touched.
 - The Nix files: unmaintained here.
 
 ## Coexistence with Handy
@@ -92,17 +117,6 @@ Model files downloaded from Hugging Face go to the shared Hugging Face cache
 (`%USERPROFILE%\.cache\huggingface`), as in Handy: a model already downloaded
 by Handy is reused, not downloaded again. Deleting a model in either app
 removes that shared file (upstream behaviour).
-
-## Syncing with upstream
-
-```powershell
-git fetch upstream
-git log --oneline HEAD..upstream/main   # what's new
-git merge upstream/main                 # or cherry-pick specific fixes
-```
-
-Expect conflicts mainly in the files listed above. After merging, run the
-checks in [TESTING.md](TESTING.md).
 
 ## Renaming the app
 

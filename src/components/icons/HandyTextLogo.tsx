@@ -1,6 +1,6 @@
 // The Adaptive Dictation wordmark: the mark and the name. File and component
-// names are kept from upstream Handy (merge-friendly). To rename the app,
-// change the text here (see docs/UPSTREAM.md, "Renaming").
+// names are left over from Handy. To rename the app, change the text here
+// (see docs/ORIGINS.md, "Renaming").
 import HandyHand from "./HandyHand";
 
 const HandyTextLogo = ({ className = "" }: { className?: string }) => (

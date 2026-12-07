@@ -6,9 +6,14 @@
 
 A free, open source desktop dictation app for Windows that runs entirely on
 your computer. Press a shortcut, talk, fix what you need right there, and the
-text lands in the app you were using. Built on
-[Handy](https://github.com/cjpais/Handy) by CJ Pais and contributors (MIT);
-not an official Handy release.
+text lands in the app you were using.
+
+**Based on [Handy](https://github.com/cjpais/Handy)** by CJ Pais and
+contributors (MIT). The whole project started from Handy's code: recording,
+local transcription, shortcuts and most of the app are theirs, and
+Adaptive Dictation builds learning and the Live Composer on top. It is an
+independent project that follows its own path, not an official Handy release.
+Thank you, Handy.
 
 ## What makes it different
 
@@ -184,11 +189,16 @@ test`, lint, format and translations ([TESTING.md](docs/TESTING.md)).
   Live Composer's document model.
 - [docs/ROADMAP.md](docs/ROADMAP.md): phases.
 - [docs/TESTING.md](docs/TESTING.md): automated and manual tests.
-- [docs/UPSTREAM.md](docs/UPSTREAM.md): what comes from Handy and how to sync.
+- [docs/ORIGINS.md](docs/ORIGINS.md): what comes from Handy, credits and
+  independence.
+- [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): Linux setup, macOS
+  Secure Input.
 - [AGENTS.md](AGENTS.md): notes for contributors and AI agents.
 
 ## License and credits
 
-MIT, see [LICENSE](LICENSE). Built on Handy by CJ Pais and contributors.
+MIT, see [LICENSE](LICENSE). Adaptive Dictation is based on
+[Handy](https://github.com/cjpais/Handy) by CJ Pais and contributors, whose
+copyright stays in the license; see [docs/ORIGINS.md](docs/ORIGINS.md).
 Third-party components and model licenses:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

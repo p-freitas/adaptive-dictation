@@ -962,7 +962,7 @@
         },
         "handy": {
           "title": "Baseado no Handy",
-          "description": "O Adaptive Dictation é um projeto independente baseado no Handy, de CJ Pais e colaboradores (licença MIT). Não é uma versão oficial do Handy.",
+          "description": "O Adaptive Dictation é baseado no Handy, de CJ Pais e colaboradores (licença MIT). Todo o projeto começou a partir do código do Handy: a gravação, a transcrição local, os atalhos e a maior parte do app vêm dele. O aprendizado com as suas correções e o Live Composer foram construídos por cima. É um projeto independente, não uma versão oficial do Handy. Obrigado, Handy.",
           "button": "Handy no GitHub"
         }
       }

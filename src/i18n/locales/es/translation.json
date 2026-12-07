@@ -962,7 +962,7 @@
         },
         "handy": {
           "title": "Built on Handy",
-          "description": "Adaptive Dictation is an independent project built on Handy by CJ Pais and contributors (MIT license). It is not an official Handy release.",
+          "description": "Adaptive Dictation is based on Handy, by CJ Pais and contributors (MIT license). The whole project started from Handy's code: recording, local transcription, shortcuts and most of the app come from it. Learning from your corrections and the Live Composer were built on top. It is an independent project, not an official Handy release. Thank you, Handy.",
           "button": "Handy on GitHub"
         }
       }

@@ -32,8 +32,10 @@ const SCHEMA: u32 = 2;
 /// Base URLs tried in order when the Hugging Face download fails. The full
 /// file URL is `{mirror}/{repo_id}/{revision}/{filename}` — the same three
 /// values that form the HF resolve URL, so a mirror is a plain static host.
-/// `scripts/mirror_models.py` populates it from this catalog.
-const MIRRORS: &[&str] = &["https://blob.handy.computer"];
+/// Empty: the project doesn't depend on Handy's mirror, and has none of its
+/// own yet, so models come from Hugging Face only. A static host of ours goes
+/// here (`scripts/mirror_models.py` fills one from this catalog).
+const MIRRORS: &[&str] = &[];
 
 /// Handy's list order and onboarding set, keyed by catalog id. Kept from the
 /// previous generator until onboarding moves to the package's recommendations.
@@ -575,7 +577,12 @@ mod tests {
         // networks; an offered entry without one silently loses that net.
         for d in CATALOG.iter() {
             let mirrors = mirror_fallbacks(&d.id);
-            assert!(!mirrors.is_empty(), "{}: no mirror fallbacks", d.id);
+            assert_eq!(
+                mirrors.len(),
+                MIRRORS.len(),
+                "{}: no mirror fallbacks",
+                d.id
+            );
             for m in &mirrors {
                 assert_eq!(m.sha256.len(), 64, "{}: mirror entry lacks a sha256", d.id);
                 assert!(m.size_bytes > 0, "{}: mirror entry lacks a size", d.id);
@@ -596,7 +603,7 @@ mod tests {
             })
             .expect("Cargo.toml pins a transcribe-cpp version");
         let parse = |v: &str| -> Vec<u32> {
-            v.trim_start_matches('v')
+            v.trim_start_matches(['v', '='])
                 .split(['.', '-', '+'])
                 .take(3)
                 .map(|p| p.parse().unwrap_or(0))
