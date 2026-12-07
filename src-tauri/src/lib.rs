@@ -1058,6 +1058,13 @@ pub fn run(cli_args: CliArgs) {
                     .maximizable(true)
                     .visible(false);
 
+            // The app draws its own title bar (TitleBar.tsx) outside macOS,
+            // which keeps its native traffic lights.
+            #[cfg(not(target_os = "macos"))]
+            {
+                win_builder = win_builder.decorations(false);
+            }
+
             if let Some(data_dir) = portable::data_dir() {
                 win_builder = win_builder.data_directory(data_dir.join("webview"));
             }

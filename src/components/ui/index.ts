@@ -8,3 +8,6 @@ export { TextDisplay } from "./TextDisplay";
 export { Textarea } from "./Textarea";
 export { Tooltip } from "./Tooltip";
 export { InfoTooltip } from "./InfoTooltip";
+export { PageHeader } from "./PageHeader";
+export { SegmentedControl } from "./SegmentedControl";
+export { ChoiceCards } from "./ChoiceCards";

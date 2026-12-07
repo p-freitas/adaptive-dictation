@@ -1,44 +1,18 @@
-/* Live Composer: a plain, quiet editor. Neutral palette on purpose; it only
-   follows the app's light/dark choice (data-theme, else the OS). */
+@import "../styles/fonts.css";
+
+/* Live Composer: the app's palette (src/styles/theme.css) in its own small
+   set. */
 
 :root {
-  --c-bg: #fbfbfa;
-  --c-surface: #ffffff;
-  --c-text: #1b1b1a;
-  --c-muted: #6b6b68;
-  --c-line: #e3e3df;
-  --c-accent: #2f6fde;
-  --c-accent-text: #ffffff;
-  --c-rec: #d93636;
-  --c-error: #b42318;
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --c-bg: #1d1d1c;
-    --c-surface: #252524;
-    --c-text: #ececea;
-    --c-muted: #a0a09b;
-    --c-line: #3a3a38;
-    --c-accent: #6b9cf2;
-    --c-accent-text: #0f1624;
-    --c-rec: #f06b6b;
-    --c-error: #f28b82;
-    color-scheme: dark;
-  }
-}
-
-:root[data-theme="dark"] {
-  --c-bg: #1d1d1c;
-  --c-surface: #252524;
-  --c-text: #ececea;
-  --c-muted: #a0a09b;
-  --c-line: #3a3a38;
-  --c-accent: #6b9cf2;
-  --c-accent-text: #0f1624;
-  --c-rec: #f06b6b;
-  --c-error: #f28b82;
+  --c-bg: #1d1b19;
+  --c-surface: #2b2825;
+  --c-text: #e3e5e2;
+  --c-muted: color-mix(in srgb, #bec1be 62%, transparent);
+  --c-line: color-mix(in srgb, #bec1be 14%, transparent);
+  --c-accent: #d86969;
+  --c-accent-text: #1d1b19;
+  --c-rec: #d86969;
+  --c-error: #ef7d70;
   color-scheme: dark;
 }
 
@@ -52,6 +26,7 @@ body,
   background: transparent;
   color: var(--c-text);
   font-family:
+    "Switzer",
     "Segoe UI Variable Text",
     "Segoe UI",
     system-ui,
@@ -172,7 +147,7 @@ body,
   padding: 2px 0;
   border: none;
   font: inherit;
-  font-size: 14px;
+  font-size: 14.5px;
   line-height: 20px;
   letter-spacing: normal;
   white-space: pre-wrap;
@@ -247,6 +222,11 @@ body,
 
 .composer-editor::placeholder {
   color: var(--c-muted);
+  font-style: italic;
+}
+
+.composer-editor::selection {
+  background: color-mix(in srgb, var(--c-accent) 38%, transparent);
 }
 
 .composer-actions {

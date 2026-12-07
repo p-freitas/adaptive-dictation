@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { PageHeader } from "../../ui/PageHeader";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { readFile } from "@tauri-apps/plugin-fs";
 import {
@@ -348,27 +349,23 @@ export const HistorySettings: React.FC = () => {
 
   return (
     <div className="max-w-3xl w-full mx-auto space-y-6">
-      <div className="space-y-2">
-        <div className="px-4 flex items-center justify-between">
-          <div>
-            <h2 className="text-xs font-medium text-ink-3 uppercase tracking-wide">
-              {t("settings.history.title")}
-            </h2>
-          </div>
-          <div className="flex items-center gap-2">
-            <HeaderButton
-              onClick={transcribeFile}
-              label={t("settings.history.transcribeFile")}
-              icon={FilePlus}
-            />
-            <HeaderButton
-              onClick={openRecordingsFolder}
-              label={t("settings.history.openFolder")}
-              icon={FolderOpen}
-            />
-          </div>
-        </div>
-        <div className="bg-background border border-line rounded-lg overflow-visible">
+      <div className="space-y-6">
+        <PageHeader
+          title={t("sidebar.history")}
+          description={t("sidebar.descriptions.history")}
+        >
+          <HeaderButton
+            onClick={transcribeFile}
+            label={t("settings.history.transcribeFile")}
+            icon={FilePlus}
+          />
+          <HeaderButton
+            onClick={openRecordingsFolder}
+            label={t("settings.history.openFolder")}
+            icon={FolderOpen}
+          />
+        </PageHeader>
+        <div className="bg-surface rounded-[14px] overflow-visible">
           {content}
         </div>
       </div>
@@ -468,7 +465,7 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
     <div className="px-4 py-2 pb-5 flex flex-col gap-3">
       <div className="flex justify-between items-center gap-3">
         <div className="flex items-center gap-2 min-w-0">
-          <p className="text-sm font-medium shrink-0">{formattedDate}</p>
+          <p className="text-[13px] text-ink-2 shrink-0">{formattedDate}</p>
           {entry.source_name && (
             <span
               className="flex items-center gap-1 min-w-0 text-sm text-ink-3"
@@ -537,12 +534,12 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
       <div className="flex flex-col items-start gap-1 pb-2">
         <p
           ref={textRef}
-          className={`italic text-sm w-full ${
+          className={`w-full ${
             retrying
-              ? ""
+              ? "italic text-sm"
               : hasTranscription
-                ? "text-text select-text cursor-text whitespace-pre-wrap break-words"
-                : "text-ink-3"
+                ? "text-[15px] leading-[1.6] text-text-strong select-text cursor-text whitespace-pre-wrap break-words"
+                : "italic text-sm text-ink-3"
           }`}
           style={
             retrying

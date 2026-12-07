@@ -453,8 +453,13 @@ test("learned words get a dotted underline aligned with the text", async ({
   expect(g.heights[0]).toBeGreaterThan(
     await editor(page).evaluate((ta: HTMLTextAreaElement) => ta.clientHeight),
   );
-  // Marks sit on the 20px line grid of the editor (2px top padding).
-  for (const y of g.lines) expect((y - 2) % 20).toBeLessThan(4);
+  // Marks sit on the 20px line grid of the editor (2px top padding). A font
+  // whose inline box is taller than the line starts a mark a pixel or two
+  // above it, so measure the distance to the nearest grid line.
+  for (const y of g.lines) {
+    const off = (((y - 2) % 20) + 20) % 20;
+    expect(Math.min(off, 20 - off)).toBeLessThan(4);
+  }
 
   // Scrolling the editor scrolls the marks with it.
   await editor(page).evaluate((ta: HTMLTextAreaElement) => {

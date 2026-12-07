@@ -11,8 +11,8 @@ interface KeycapsProps {
   /** The binding to draw, e.g. "option+space". */
   binding: string;
   osType: OSType;
-  /** sm: standalone; screen: Demo's drawn screen; line: inline in body text. */
-  size?: "sm" | "screen" | "line";
+  /** sm: standalone; screen: Demo's drawn screen; line: inline in body text; lg: Home's hero. */
+  size?: "sm" | "screen" | "line" | "lg";
   /** Draw every key as held down. */
   pressed?: boolean;
   /** A combination still being captured: dashed, no drop. */
@@ -26,6 +26,7 @@ const SIZES = {
   sm: "h-[30px] min-w-[30px] px-[9px] rounded-[7px] text-small",
   screen: "h-[24px] min-w-[24px] px-[7px] rounded-[6px] text-[11px]",
   line: "h-[25px] min-w-[25px] px-[7px] rounded-[6px] text-[13px]",
+  lg: "h-[42px] min-w-[42px] px-[13px] rounded-[10px] text-[17px]",
 };
 
 /** A shortcut binding drawn as physical keycaps. */
