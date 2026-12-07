@@ -52,11 +52,11 @@ periodic previews for non-streaming models, and no `similar` dependency.
 ## Changes to upstream files (summary)
 
 Identity (phase 1): `src-tauri/tauri.conf.json` (name, identifier
-`com.adaptivedictation.app`, version 0.1.0, no Handy signing command, no
-updater endpoint or artifacts), `src-tauri/Cargo.toml` and `package.json`
+`com.adaptivedictation.app`, version 0.1.0, no Handy signing command, the
+updater pointed at our own releases with our own key), `src-tauri/Cargo.toml` and `package.json`
 (names), `src-tauri/build.rs` (Linux lib dir), `cli.rs`, `lib.rs` (window
 title), `llm_client.rs` (User-Agent no longer claims to be Handy),
-`settings.rs` (update checks forced off: `HAS_UPDATE_CHANNEL`), icons and tray
+`settings.rs` (update checks only in release builds: `HAS_UPDATE_CHANNEL`), icons and tray
 icons, logo components (`src/components/icons/Handy*.tsx` keep their names
 but no Handy artwork), About page (credit instead of Handy's donate link),
 the app name in every locale, `.github` (Handy's release/signing workflows replaced by

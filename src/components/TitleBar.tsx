@@ -5,6 +5,7 @@ import { Minus, Square, Copy, X } from "lucide-react";
 import HandyHand from "./icons/HandyHand";
 import NoticeChip from "./footer/NoticeChip";
 import TranscriptionStatus from "./footer/TranscriptionStatus";
+import UpdateChecker from "./update-checker";
 import { useOsType } from "../hooks/useOsType";
 import { useSettings } from "../hooks/useSettings";
 import { SECTIONS_CONFIG, type SidebarSection } from "./Sidebar";
@@ -85,6 +86,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       <div className="flex h-full items-center gap-3 text-xs">
         <TranscriptionStatus onShowHistory={() => onSectionChange("history")} />
         <NoticeChip />
+        <UpdateChecker quiet />
         {!nativeButtons && (
           <div className="flex h-full">
             <button

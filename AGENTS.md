@@ -19,10 +19,11 @@ Most of this file is Handy's own guidance and still applies; where it says
 - Keep upstream file and identifier names when renaming isn't user-visible
   (e.g. `Handy*.tsx` icon components, `HANDY_*` env vars), so merging
   `upstream/main` stays easy.
-- Never point anything at Handy's distribution infrastructure: updates stay
-  off (`HAS_UPDATE_CHANNEL` in `settings.rs`), no signing
-  commands. Releases are built, unsigned, by
-  `.github/workflows/release.yml` (see [docs/RELEASING.md](docs/RELEASING.md)). Model
+- Never point anything at Handy's distribution infrastructure. Updates come
+  only from this repository's own releases (`plugins.updater` in
+  `tauri.conf.json`, signed with our own key; see
+  [docs/RELEASING.md](docs/RELEASING.md)). Releases are built, without code
+  signing, by `.github/workflows/release.yml`. Model
   downloads from Hugging Face / Handy's public model mirror are fine.
 - Privacy: no audio or text leaves the machine by default. Learning
   (`src-tauri/src/learning/`) keeps only fixed phrases and counts in the
@@ -33,7 +34,7 @@ Most of this file is Handy's own guidance and still applies; where it says
   tests (`bun run test:composer`) and browser tests
   (`tests/composer.spec.ts`); keep both green when touching it.
 - Rust is pinned to 1.99 (`rust-toolchain.toml`, see the reason there).
-- Repository: `github.com/p-freitas/adaptive-dictation` (private, remote
+- Repository: `github.com/p-freitas/adaptive-dictation` (public, remote
   `origin`). Never push to the `upstream` (Handy) or `alanshurafa` remotes.
   The GitHub workflow section at the end of this file describes Handy's
   process for Handy's repository; it doesn't apply here. Don't commit, push

@@ -369,17 +369,15 @@ previews stay responsive on the slowest machine; CPU-only machines work.
 
 - ⚑ Final name and icon (check trademarks and domain), then the rename
   checklist in UPSTREAM.md.
-- ⚑ Make the repository public. The history includes Handy's, which is fine
-  under MIT with the credits kept.
+- Make the repository public: done (December 2026). The history includes
+  Handy's, which is fine under MIT with the credits kept.
 - ⚑ Code signing. Windows: SignPath Foundation (free for open source, needs a
   public repository and approval) or Azure Trusted Signing (paid, identity
   check). macOS: Apple Developer Program (paid) for notarization. Without
   signing, SmartScreen and Gatekeeper warn.
-- ⚑ Auto-update: `tauri-plugin-updater` is in the tree but off
-  (`HAS_UPDATE_CHANNEL` in `settings.rs`). Turning it on needs our own
-  signing key (minisign, private key only in CI secrets) and a public
-  `latest.json` (GitHub Releases of a public repository). Never point it at
-  Handy.
+- Auto-update: done (December 2026). Our own minisign key (private key
+  only in CI secrets) and `latest.json` on this repository's releases; see
+  RELEASING.md. Never point it at Handy.
 - Docs for a public project: our own CONTRIBUTING and issue templates, a
   privacy statement (what stays local; what is downloaded: models), complete
   THIRD_PARTY_NOTICES (model licenses), and translations of the composer and

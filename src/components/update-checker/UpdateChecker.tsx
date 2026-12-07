@@ -15,9 +15,14 @@ import {
 
 interface UpdateCheckerProps {
   className?: string;
+  /** Show nothing until there's news: an update, its install, or "up to date". */
+  quiet?: boolean;
 }
 
-const UpdateChecker: React.FC<UpdateCheckerProps> = ({ className = "" }) => {
+const UpdateChecker: React.FC<UpdateCheckerProps> = ({
+  className = "",
+  quiet = false,
+}) => {
   const { t } = useTranslation();
   // Update checking state
   const [isChecking, setIsChecking] = useState(false);
@@ -205,6 +210,7 @@ const UpdateChecker: React.FC<UpdateCheckerProps> = ({ className = "" }) => {
   // When no installer could be resolved for this target the button falls back to
   // the releases index, so the dialog has to say "browse" rather than "download".
   const hasDirectInstaller = portableInstallerUrl !== PORTABLE_RELEASES_URL;
+  const hidden = quiet && !updateAvailable && !isInstalling && !showUpToDate;
 
   return (
     <>
@@ -227,7 +233,7 @@ const UpdateChecker: React.FC<UpdateCheckerProps> = ({ className = "" }) => {
                 {t("common.close")}
               </button>
               <button
-                className="px-3 py-1.5 text-sm rounded bg-logo-primary text-white hover:bg-logo-primary/80 transition-colors"
+                className="px-3 py-1.5 text-sm rounded bg-logo-primary text-on-primary hover:bg-logo-primary/80 transition-colors"
                 onClick={() => {
                   openUrl(portableInstallerUrl);
                   setShowPortableUpdateDialog(false);
@@ -241,37 +247,41 @@ const UpdateChecker: React.FC<UpdateCheckerProps> = ({ className = "" }) => {
           </div>
         </div>
       )}
-      <div className={`flex items-center gap-3 ${className}`}>
-        {isUpdateClickable ? (
-          <button
-            onClick={getUpdateStatusAction()}
-            disabled={isUpdateDisabled}
-            className={`transition-colors disabled:opacity-50 tabular-nums ${
-              updateAvailable
-                ? "text-logo-primary hover:text-logo-primary font-medium"
-                : "text-ink-2 hover:text-text"
-            }`}
-          >
-            {getUpdateStatusText()}
-          </button>
-        ) : (
-          <span className="text-ink-2 tabular-nums">
-            {getUpdateStatusText()}
-          </span>
-        )}
+      {!hidden && (
+        <div className={`flex items-center gap-3 ${className}`}>
+          {isUpdateClickable ? (
+            <button
+              onClick={getUpdateStatusAction()}
+              disabled={isUpdateDisabled}
+              className={`transition-colors disabled:opacity-50 tabular-nums ${
+                updateAvailable
+                  ? quiet
+                    ? "rounded-full bg-logo-primary px-3 py-1 font-semibold text-on-primary hover:bg-logo-primary/85"
+                    : "text-logo-primary hover:text-logo-primary font-medium"
+                  : "text-ink-2 hover:text-text"
+              }`}
+            >
+              {getUpdateStatusText()}
+            </button>
+          ) : (
+            <span className="text-ink-2 tabular-nums">
+              {getUpdateStatusText()}
+            </span>
+          )}
 
-        {isInstalling && downloadProgress > 0 && downloadProgress < 100 && (
-          <ProgressBar
-            progress={[
-              {
-                id: "update",
-                percentage: downloadProgress,
-              },
-            ]}
-            size="large"
-          />
-        )}
-      </div>
+          {isInstalling && downloadProgress > 0 && downloadProgress < 100 && (
+            <ProgressBar
+              progress={[
+                {
+                  id: "update",
+                  percentage: downloadProgress,
+                },
+              ]}
+              size="large"
+            />
+          )}
+        </div>
+      )}
     </>
   );
 };

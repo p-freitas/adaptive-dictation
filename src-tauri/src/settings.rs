@@ -590,7 +590,7 @@ fn default_model() -> String {
     "".to_string()
 }
 
-const CURRENT_SETTINGS_SCHEMA_VERSION: u32 = 3;
+const CURRENT_SETTINGS_SCHEMA_VERSION: u32 = 4;
 
 fn default_settings_schema_version() -> u32 {
     CURRENT_SETTINGS_SCHEMA_VERSION
@@ -617,8 +617,7 @@ fn default_autostart_enabled() -> bool {
 }
 
 fn default_update_checks_enabled() -> bool {
-    // No release channel yet; see `HAS_UPDATE_CHANNEL`.
-    false
+    true
 }
 
 fn default_show_whats_new_on_update() -> bool {
@@ -1381,6 +1380,13 @@ fn apply_settings_migrations(
         settings.settings_schema_version = CURRENT_SETTINGS_SCHEMA_VERSION;
         updated = true;
     }
+    if stored_schema_version < 4 {
+        // Builds before the app's own release channel stored update checks
+        // off because there was nothing to check; turn them on once.
+        settings.update_checks_enabled = true;
+        settings.settings_schema_version = CURRENT_SETTINGS_SCHEMA_VERSION;
+        updated = true;
+    }
 
     // The generic GPU choice was removed in favor of Auto or an exact device.
     // Normalize settings created by builds that exposed that short-lived option.
@@ -1517,11 +1523,10 @@ pub fn update_checks_forced_disabled() -> bool {
     })
 }
 
-/// Adaptive Dictation has no release channel of its own yet, and must never
-/// install Handy's updates. shortcut: updates are off for every build; when
-/// releases exist, set `plugins.updater` (endpoint + pubkey) in
-/// tauri.conf.json, enable `createUpdaterArtifacts`, and flip this.
-const HAS_UPDATE_CHANNEL: bool = false;
+/// Updates come from Adaptive Dictation's own GitHub releases (endpoint and
+/// pubkey in tauri.conf.json), never Handy's. Debug builds don't check: a dev
+/// exe would offer to install the released app over nothing it can replace.
+const HAS_UPDATE_CHANNEL: bool = !cfg!(debug_assertions);
 
 /// Effective updater state: the user's stored preference, overridden to `false`
 /// while `HANDY_DISABLE_UPDATER` is set. Callers deciding whether to actually
@@ -1883,6 +1888,21 @@ mod tests {
 
         assert!(apply_settings_migrations(&mut settings, &raw));
         assert_eq!(settings.overlay_style, OverlayStyle::None);
+    }
+
+    #[test]
+    fn update_checks_turn_on_once_for_stores_from_before_the_release_channel() {
+        let mut settings = get_default_settings();
+        settings.update_checks_enabled = false;
+        let raw = serde_json::json!({ "settings_schema_version": 3 });
+        assert!(apply_settings_migrations(&mut settings, &raw));
+        assert!(settings.update_checks_enabled);
+
+        // Once migrated, turning them off sticks.
+        settings.update_checks_enabled = false;
+        let raw = serde_json::json!({ "settings_schema_version": 4 });
+        apply_settings_migrations(&mut settings, &raw);
+        assert!(!settings.update_checks_enabled);
     }
 
     #[test]
