@@ -20,7 +20,14 @@
     "postProcessing": "Utófeldolgozás",
     "history": "Előzmények",
     "debug": "Hibakeresés",
-    "about": "Névjegy"
+    "about": "Névjegy",
+    "descriptions": {
+      "vocabulary": "The words the app learned from you, and the ones you taught it.",
+      "history": "Your recent dictations, kept on this computer.",
+      "models": "The speech recognition engine that runs on this computer.",
+      "debug": "Tools for testing the app.",
+      "settings": "Dictation, sound, output and the app itself."
+    }
   },
   "onboarding": {
     "customModelDescription": "Hivatalosan nem támogatott",
@@ -637,7 +644,14 @@
         },
         "own": "Your word",
         "ownTitle": "Given to the model every time",
-        "addedByYou": "Added by you"
+        "addedByYou": "Added by you",
+        "filter": {
+          "all": "All",
+          "active": "Active",
+          "hint": "Hints",
+          "own": "Yours",
+          "label": "Show"
+        }
       },
       "voiceActivityDetection": {
         "title": "Hangaktivitás-észlelés",
@@ -952,6 +966,9 @@
           "button": "Handy on GitHub"
         }
       }
+    },
+    "groups": {
+      "shortcuts": "Shortcuts"
     }
   },
   "footer": {
@@ -1094,5 +1111,47 @@
     "learned": "Learned",
     "learnedWas": "Learned · was “{{original}}”",
     "undoCorrection": "Change back to “{{original}}”"
+  },
+  "nav": {
+    "home": "Home",
+    "settings": "Settings"
+  },
+  "titlebar": {
+    "pages": "Pages",
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "close": "Close"
+  },
+  "home": {
+    "ready": "Ready to dictate",
+    "verb": {
+      "holdOrPress": "Press or hold",
+      "hold": "Hold",
+      "press": "Press"
+    },
+    "andSpeak": "and speak.",
+    "pasteHint": "The text goes where your cursor is, in any app.",
+    "composerTitle": "Live Composer.",
+    "composer": "See the text while you speak, fix what it got wrong, then insert. Your fixes teach the app.",
+    "learning": {
+      "title": "What it learned",
+      "open": "Vocabulary",
+      "words_one": "word",
+      "words_other": "words",
+      "active_one": "fixed on its own",
+      "active_other": "fixed on their own",
+      "empty": "Nothing yet. Fix a word in the Live Composer and it shows up here."
+    },
+    "engine": {
+      "title": "Speech engine",
+      "manage": "Models"
+    },
+    "last": {
+      "title": "Last dictation",
+      "all": "History",
+      "copy": "Copy",
+      "empty": "Your dictations show up here."
+    }
   }
 }

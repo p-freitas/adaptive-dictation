@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { PageHeader } from "../../ui/PageHeader";
 import { useTranslation } from "react-i18next";
 import { RefreshCw } from "lucide-react";
 import { Tooltip } from "@/components/ui/Tooltip";
@@ -139,17 +140,21 @@ export const ModelsSettings: React.FC<ModelsSettingsProps> = ({
     <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
       {/* The title, and across from it where to change the languages the
           grades are for. */}
-      <div className="mb-[16px] flex flex-none items-center justify-between gap-[12px] px-[12px]">
-        <h1 className="text-xl font-semibold">{t("settings.models.title")}</h1>
-        {onChangeLanguages && (
-          <button
-            type="button"
-            onClick={onChangeLanguages}
-            className="shrink-0 cursor-pointer text-sm text-text underline decoration-line-strong underline-offset-[3px] hover:decoration-text focus:outline-none focus-visible:ring-1 focus-visible:ring-logo-primary"
-          >
-            {t("settings.models.changeLanguages")}
-          </button>
-        )}
+      <div className="mb-[20px] flex-none">
+        <PageHeader
+          title={t("sidebar.models")}
+          description={t("sidebar.descriptions.models")}
+        >
+          {onChangeLanguages && (
+            <button
+              type="button"
+              onClick={onChangeLanguages}
+              className="cursor-pointer text-sm text-text underline decoration-line-strong underline-offset-[3px] hover:decoration-text"
+            >
+              {t("settings.models.changeLanguages")}
+            </button>
+          )}
+        </PageHeader>
       </div>
       <div className="mx-[12px] mb-[16px] flex-none empty:hidden">
         <RetiredModelsNotice />

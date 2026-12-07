@@ -11,6 +11,7 @@ import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { SettingContainer } from "../ui/SettingContainer";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
+import { SegmentedControl } from "../ui/SegmentedControl";
 
 interface LearnedVocabularyProps {
   descriptionMode?: "inline" | "tooltip";
@@ -18,7 +19,17 @@ interface LearnedVocabularyProps {
 }
 
 const JSON_FILTER = [{ name: "JSON", extensions: ["json"] }];
+
+/** A learned word's level: coral once the app corrects it by itself. */
+const LEVEL_CHIP: Record<LearnedItem["level"], string> = {
+  hint: "border border-line-strong text-ink-2",
+  active: "bg-logo-primary/15 text-logo-primary",
+  removed: "border border-line text-ink-3",
+};
 const MAX_WORD = 50;
+
+/** Which words the list shows. */
+type Filter = "all" | "active" | "hint" | "own";
 
 /**
  * A word being edited: one of the user's own words (settings.custom_words,
@@ -44,6 +55,7 @@ export const LearnedVocabulary: React.FC<LearnedVocabularyProps> = React.memo(
     const [word, setWord] = useState("");
     const [heard, setHeard] = useState("");
     const [editing, setEditing] = useState<Editing | null>(null);
+    const [filter, setFilter] = useState<Filter>("all");
 
     const k = (key: string) => `settings.advanced.learning.${key}`;
 
@@ -203,7 +215,7 @@ export const LearnedVocabulary: React.FC<LearnedVocabularyProps> = React.memo(
     const editRow = (e: Editing) => (
       <li
         key={e.kind === "own" ? `own-${e.index}` : e.id}
-        className="flex items-center gap-2 text-sm"
+        className="flex items-center gap-2 py-2 text-sm"
       >
         <Input
           type="text"
@@ -281,7 +293,7 @@ export const LearnedVocabulary: React.FC<LearnedVocabularyProps> = React.memo(
           </div>
         </SettingContainer>
         <div
-          className={`px-4 p-2 flex flex-col gap-2 ${grouped ? "" : "rounded-lg border border-line"}`}
+          className={`px-4 pt-3 pb-2 flex flex-col gap-3 ${grouped ? "" : "rounded-[14px] bg-surface"}`}
         >
           <div className="flex items-center gap-2">
             <Input
@@ -315,64 +327,87 @@ export const LearnedVocabulary: React.FC<LearnedVocabularyProps> = React.memo(
               {t(k("add.button"))}
             </Button>
           </div>
+          {!empty && (
+            <SegmentedControl<Filter>
+              label={t(k("filter.label"))}
+              value={filter}
+              onChange={setFilter}
+              options={(["all", "active", "hint", "own"] as const).map((f) => ({
+                value: f,
+                label: t(k(`filter.${f}`)),
+              }))}
+            />
+          )}
           {empty ? (
-            <p className="text-sm text-ink-3">{t(k("empty"))}</p>
+            <p className="pb-2 text-sm text-ink-3">{t(k("empty"))}</p>
           ) : (
-            <ul className="flex flex-col gap-1">
-              {ownWords.map((own, index) =>
-                editing?.kind === "own" && editing.index === index ? (
-                  editRow(editing)
-                ) : (
-                  <li
-                    key={`own-${own}`}
-                    className="flex items-center gap-2 text-sm"
-                  >
-                    <span className="font-medium">{own}</span>
-                    <span className="flex-1" />
-                    <span
-                      className="text-xs text-ink-3"
-                      title={t(k("ownTitle"))}
+            <ul className="flex flex-col divide-y divide-line border-t border-line">
+              {(filter === "all" || filter === "own" ? ownWords : []).map(
+                (own, index) =>
+                  editing?.kind === "own" && editing.index === index ? (
+                    editRow(editing)
+                  ) : (
+                    <li
+                      key={`own-${own}`}
+                      className="flex items-center gap-3 py-2 text-sm"
                     >
-                      {t(k("own"))}
-                    </span>
-                    {iconButton(
-                      t(k("edit.label"), { term: own }),
-                      () =>
-                        setEditing({
-                          kind: "own",
-                          index,
-                          original: "",
-                          corrected: own,
+                      <span className="text-[16px] font-semibold text-text-strong">
+                        {own}
+                      </span>
+                      <span className="flex-1" />
+                      <span
+                        className="rounded-full border border-line-strong px-2 py-px text-xs text-ink-2"
+                        title={t(k("ownTitle"))}
+                      >
+                        {t(k("own"))}
+                      </span>
+                      {iconButton(
+                        t(k("edit.label"), { term: own }),
+                        () =>
+                          setEditing({
+                            kind: "own",
+                            index,
+                            original: "",
+                            corrected: own,
+                          }),
+                        pencil,
+                      )}
+                      {iconButton(
+                        t("settings.advanced.customWords.remove", {
+                          word: own,
                         }),
-                      pencil,
-                    )}
-                    {iconButton(
-                      t("settings.advanced.customWords.remove", { word: own }),
-                      () =>
-                        updateSetting(
-                          "custom_words",
-                          ownWords.filter((_, i) => i !== index),
-                        ),
-                      cross,
-                    )}
-                  </li>
-                ),
+                        () =>
+                          updateSetting(
+                            "custom_words",
+                            ownWords.filter((_, i) => i !== index),
+                          ),
+                        cross,
+                      )}
+                    </li>
+                  ),
               )}
-              {items.map((item) =>
+              {(filter === "own"
+                ? []
+                : filter === "all"
+                  ? items
+                  : items.filter((i) => i.level === filter)
+              ).map((item) =>
                 editing?.kind === "learned" && editing.id === item.id ? (
                   editRow(editing)
                 ) : (
                   <li
                     key={item.id}
-                    className={`flex items-center gap-2 text-sm ${item.level === "removed" ? "opacity-60" : ""}`}
+                    className={`flex items-center gap-3 py-2 text-sm ${item.level === "removed" ? "opacity-60" : ""}`}
                   >
-                    <span className="font-medium">{item.corrected}</span>
-                    <span className="text-ink-3 truncate">
+                    <span className="text-[16px] font-semibold text-text-strong">
+                      {item.corrected}
+                    </span>
+                    <span className="italic text-ink-3 truncate">
                       {t(k("was"), { original: item.original })}
                     </span>
                     <span className="flex-1" />
                     <span
-                      className="text-xs text-ink-3"
+                      className={`rounded-full px-2 py-px text-xs ${LEVEL_CHIP[item.level]}`}
                       title={
                         item.sessions === 0
                           ? t(k("addedByYou"))

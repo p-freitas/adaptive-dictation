@@ -1,26 +1,35 @@
-// Provisional Adaptive Dictation mark (a waveform). File and component names
-// are kept from upstream Handy to keep merges simple; Handy's hand artwork is
-// not used.
+// The Adaptive Dictation mark: two sound bars that end in a text cursor,
+// speech turning into writing. File and component names are kept from
+// upstream Handy to keep merges simple.
 const HandyHand = ({
   width,
   height,
+  className,
 }: {
   width?: number | string;
   height?: number | string;
-  // The sidebar passes a className for its icons; the mark ignores it.
   className?: string;
 }) => (
   <svg
-    width={width || 126}
-    height={height || 135}
+    width={width || 24}
+    height={height || 24}
     viewBox="0 0 24 24"
     fill="none"
-    className="stroke-text"
-    strokeWidth="2.2"
     strokeLinecap="round"
+    className={className}
     xmlns="http://www.w3.org/2000/svg"
+    aria-hidden="true"
   >
-    <path d="M3 10v4M7.5 6v12M12 3v18M16.5 7v10M21 10v4" />
+    <path
+      d="M4 9.5v5M9 5.5v13"
+      className="stroke-text-strong"
+      strokeWidth="2.6"
+    />
+    <path
+      d="M16 3.5v17M13.2 3.5h5.6M13.2 20.5h5.6"
+      className="stroke-logo-primary"
+      strokeWidth="2.6"
+    />
   </svg>
 );
 

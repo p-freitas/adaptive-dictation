@@ -20,7 +20,14 @@
     "postProcessing": "Pós-Processamento",
     "history": "Histórico",
     "debug": "Depuração",
-    "about": "Sobre"
+    "about": "Sobre",
+    "descriptions": {
+      "vocabulary": "As palavras que o app aprendeu com você e as que você ensinou.",
+      "history": "Seus ditados recentes, guardados neste computador.",
+      "models": "O motor de reconhecimento de fala que roda neste computador.",
+      "debug": "Ferramentas para testar o app.",
+      "settings": "Ditado, som, saída e o próprio app."
+    }
   },
   "onboarding": {
     "customModelDescription": "Não suportado oficialmente",
@@ -637,7 +644,14 @@
         },
         "own": "Sua palavra",
         "ownTitle": "Enviada ao modelo sempre",
-        "addedByYou": "Adicionada por você"
+        "addedByYou": "Adicionada por você",
+        "filter": {
+          "all": "Todas",
+          "active": "Ativas",
+          "hint": "Dicas",
+          "own": "Suas",
+          "label": "Mostrar"
+        }
       },
       "voiceActivityDetection": {
         "title": "Detecção de atividade de voz",
@@ -952,6 +966,9 @@
           "button": "Handy no GitHub"
         }
       }
+    },
+    "groups": {
+      "shortcuts": "Atalhos"
     }
   },
   "footer": {
@@ -1094,5 +1111,47 @@
     "learned": "Aprendido",
     "learnedWas": "Aprendido · era “{{original}}”",
     "undoCorrection": "Voltar para “{{original}}”"
+  },
+  "nav": {
+    "home": "Início",
+    "settings": "Ajustes"
+  },
+  "titlebar": {
+    "pages": "Páginas",
+    "minimize": "Minimizar",
+    "maximize": "Maximizar",
+    "restore": "Restaurar",
+    "close": "Fechar"
+  },
+  "home": {
+    "ready": "Pronto para ditar",
+    "verb": {
+      "holdOrPress": "Pressione ou segure",
+      "hold": "Segure",
+      "press": "Pressione"
+    },
+    "andSpeak": "e fale.",
+    "pasteHint": "O texto vai para onde está o cursor, em qualquer app.",
+    "composerTitle": "Live Composer.",
+    "composer": "Veja o texto enquanto fala, corrija o que saiu errado e insira. Suas correções ensinam o app.",
+    "learning": {
+      "title": "O que aprendeu",
+      "open": "Vocabulário",
+      "words_one": "palavra",
+      "words_other": "palavras",
+      "active_one": "corrigida sozinho",
+      "active_other": "corrigidas sozinho",
+      "empty": "Nada ainda. Corrija uma palavra no Live Composer e ela aparece aqui."
+    },
+    "engine": {
+      "title": "Motor de fala",
+      "manage": "Modelos"
+    },
+    "last": {
+      "title": "Último ditado",
+      "all": "Histórico",
+      "copy": "Copiar",
+      "empty": "Seus ditados aparecem aqui."
+    }
   }
 }

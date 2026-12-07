@@ -2,7 +2,6 @@ import React, { useState, useEffect } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 
 import ModelSelector from "../model-selector";
-import UpdateChecker from "../update-checker";
 import NoticeChip from "./NoticeChip";
 import TranscriptionStatus from "./TranscriptionStatus";
 
@@ -28,8 +27,8 @@ const Footer: React.FC<FooterProps> = ({ onShowHistory }) => {
   }, []);
 
   return (
-    <div className="w-full border-t border-line pt-3">
-      <div className="flex justify-between items-center text-xs px-4 pb-3 text-ink-2">
+    <div className="w-full bg-sidebar border-t border-line">
+      <div className="flex justify-between items-center text-xs px-4 h-10 text-ink-2">
         <div className="flex items-center gap-4">
           <ModelSelector />
           <TranscriptionStatus onShowHistory={onShowHistory} />
@@ -37,12 +36,8 @@ const Footer: React.FC<FooterProps> = ({ onShowHistory }) => {
 
         <div className="flex items-center gap-3">
           {/* Update Status */}
-          <div className="flex items-center gap-1">
-            <UpdateChecker />
-            <span>•</span>
-            {/* eslint-disable-next-line i18next/no-literal-string */}
-            <span>v{version}</span>
-          </div>
+          {/* eslint-disable-next-line i18next/no-literal-string */}
+          <span className="tabular-nums text-ink-3">v{version}</span>
           <NoticeChip />
         </div>
       </div>

@@ -1,6 +1,6 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Dropdown } from "../ui/Dropdown";
+import { ChoiceCards } from "../ui/ChoiceCards";
 import { SettingContainer } from "../ui/SettingContainer";
 import { useSettings } from "../../hooks/useSettings";
 import type { ShortcutActivation } from "@/bindings";
@@ -15,7 +15,11 @@ export const ShortcutActivationSetting: React.FC<ShortcutActivationProps> =
     const { t } = useTranslation();
     const { getSetting, updateSetting, isUpdating } = useSettings();
 
-    const options = [
+    const options: {
+      value: ShortcutActivation;
+      label: string;
+      description: string;
+    }[] = [
       {
         value: "hold_or_toggle",
         label: t("settings.general.shortcutActivation.options.holdOrToggle"),
@@ -48,14 +52,13 @@ export const ShortcutActivationSetting: React.FC<ShortcutActivationProps> =
         description={t("settings.general.shortcutActivation.description")}
         descriptionMode={descriptionMode}
         grouped={grouped}
+        layout="stacked"
       >
-        <Dropdown
+        <ChoiceCards
+          label={t("settings.general.shortcutActivation.title")}
           options={options}
-          menuClassName="right-0 w-80 max-w-[calc(100vw-2rem)]"
-          selectedValue={selected}
-          onSelect={(value) =>
-            updateSetting("shortcut_activation", value as ShortcutActivation)
-          }
+          value={selected}
+          onChange={(value) => updateSetting("shortcut_activation", value)}
           disabled={isUpdating("shortcut_activation")}
         />
       </SettingContainer>

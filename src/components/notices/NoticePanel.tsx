@@ -61,7 +61,6 @@ const NoticeRow: React.FC<NoticeRowProps> = ({
 const NoticeCard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const toasts = useNoticeStore((s) => s.toasts);
   const panelOpen = useNoticeStore((s) => s.panelOpen);
-  const footerShown = useNoticeStore((s) => s.footerShown);
   const hide = useNoticeStore((s) => s.hide);
   const [hovered, setHovered] = useState(false);
 
@@ -90,16 +89,16 @@ const NoticeCard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     };
   }, [panelOpen, hide]);
 
-  // Over dialogs. Onboarding has no footer, and its Continue button is where
-  // the card would be, so there it sits below the window's top bar.
-  const position = footerShown ? "bottom-9" : "top-14";
+  // Over dialogs, under the title bar, where its chip is (and clear of
+  // onboarding's Continue button).
+  const position = "top-14";
 
   return (
     <div
       data-notices
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className={`fixed ${position} end-4 z-[60] max-h-[60vh] w-80 divide-y divide-line overflow-y-auto rounded-lg border border-line bg-background text-xs text-ink-2 shadow-lg motion-safe:animate-rise`}
+      className={`fixed ${position} end-4 z-[60] max-h-[60vh] w-80 divide-y divide-line overflow-y-auto rounded-[12px] border border-line-strong bg-surface-raised text-xs text-ink-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6)] motion-safe:animate-rise`}
     >
       {children}
     </div>

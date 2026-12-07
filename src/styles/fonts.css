@@ -1,0 +1,18 @@
+/* Switzer (Indian Type Foundry, ITF Free Font License, which allows embedding
+   in desktop apps; see assets/fonts/switzer/LICENSE-FFL.txt). Bundled so the
+   app looks the same offline; other scripts fall back to the system fonts. */
+@font-face {
+  font-family: "Switzer";
+  src: url("../assets/fonts/switzer/Switzer-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: "Switzer";
+  src: url("../assets/fonts/switzer/Switzer-VariableItalic.woff2")
+    format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: block;
+}
